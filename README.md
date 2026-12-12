@@ -6,9 +6,23 @@ material you supply. It requires no account, API key or background service.
 
 ## Install
 
-Copy this folder into your client's skills directory as `managing-editor`.
-For Codex use `~/.agents/skills/managing-editor`. For Claude Code use
-`~/.claude/skills/managing-editor`. Keep SKILL.md and substack.md together.
+Choose the command for your client, then start a new session.
+
+**Codex**
+
+```sh
+git clone https://github.com/conorbronsdon/managing-editor.git ~/.agents/skills/managing-editor
+```
+
+**Claude Code**
+
+```sh
+git clone https://github.com/conorbronsdon/managing-editor.git ~/.claude/skills/managing-editor
+```
+
+For other clients that support Agent Skills, copy the folder into your
+skills directory as `managing-editor`. Keep [SKILL.md](SKILL.md) and
+[substack.md](substack.md) together.
 
 ## Try a briefing
 
