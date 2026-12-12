@@ -11,8 +11,19 @@ python3 -B scripts/compare.py examples/aggregate.csv --as-of 2026-07-01
 For your own report, replace the path and use the date the counts were captured.
 A date means midnight UTC. For an exact cutoff use an ISO timestamp with an
 offset such as `2026-07-01T17:00:00-07:00`. Use `-` instead of a path for stdin.
-The script writes JSON to stdout. Keep the output private. It contains the
+By default the script writes JSON to stdout. Keep the output private. It contains the
 publication key, post IDs, dates, types and aggregate counts.
+
+For a shorter review, run
+
+```sh
+python3 -B scripts/compare.py examples/aggregate.csv --as-of 2026-07-01 --format markdown
+```
+
+This version keeps the dates of the comparison periods, weighted rates,
+denominators and missing counts. It leaves out publication keys, post IDs,
+individual dates and type labels. Aggregate counts may still be sensitive.
+Review them before sharing with a model or colleague.
 
 ## Input
 

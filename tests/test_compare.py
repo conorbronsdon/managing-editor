@@ -57,3 +57,26 @@ class CompareTests(unittest.TestCase):
             self.assertEqual(error.returncode, 2)
             self.assertEqual(error.stdout, "")
             self.assertNotIn("private-content", error.stderr)
+
+    def test_markdown_uses_aggregate_numbers_only(self):
+        command = [sys.executable, "-B", str(ROOT / "scripts/compare.py"), "-", "--as-of", "2026-07-01",
+                   "--format", "markdown"]
+        data = EXAMPLE.replace("example", "my-secret-key").replace("newsletter", "[private](file)")
+        result = subprocess.run(command, input=data, capture_output=True, text=True, check=True)
+        self.assertIn("| 2026-05-27 to 2026-06-24 | 2 / 4 | 1,000 | 4 | 4 |", result.stdout)
+        self.assertIn("CSV completeness is unknown", result.stdout)
+        for text in ("my-secret-key", "private", "podcast", "2026-06-12", "post_id"):
+            self.assertNotIn(text, result.stdout)
+
+    def test_markdown_distinguishes_missing_zero_and_very_small_rates(self):
+        from scripts.compare import markdown
+        page = dict(source="publication_email_stats", publication="private", total=3, offset=0,
+                    rows=[dict(post_id=999999, post_date="2026-06-01", type="private",
+                               metrics=dict(views=50000000, subscribes=None))])
+        for count, expected in [(None, "Unknown"), (0, "0"), (1, "Below 0.0001")]:
+            page["rows"][0]["metrics"]["subscribes"] = count
+            summary = markdown(compare(json.dumps(page), NOW))
+            self.assertIn("Partial page", summary)
+            self.assertTrue(summary.splitlines()[6].endswith("| " + expected + " |"))
+            self.assertNotIn("999999", summary)
+            self.assertNotIn("private", summary)

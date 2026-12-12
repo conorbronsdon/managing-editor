@@ -128,10 +128,62 @@ def compare(text, as_of):
     }
 
 
+def markdown(report):
+    """Use fixed labels and aggregate numbers only. Do not copy row text into Markdown."""
+    coverage = report["coverage"]
+    page_note = {
+        None: "CSV completeness is unknown.",
+        True: "**Partial page.** The selected ranking can skew this comparison.",
+        False: "This page matches the reported total for the query.",
+    }[coverage["partial_page"]]
+    lines = [
+        "# Subscription efficiency",
+        "",
+        f"Captured {report['as_of']}. {page_note}",
+        "",
+        "| Post dates (UTC) | Eligible / supplied | Views | Subscribes | Per 1,000 views |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    omissions = []
+    for key in ("recent", "previous"):
+        group = report[key]
+        rate = group["subscribes_per_1000_views"]
+        value = "Unknown" if rate is None else f"{rate:,.4f}".rstrip("0").rstrip(".")
+        if rate == 0 and group["eligible_subscribes"]:
+            value = "Below 0.0001"
+        span = " to ".join(group[field].removesuffix("+00:00").removesuffix("T00:00:00")
+                           for field in ("start_inclusive", "end_exclusive"))
+        lines.append(f"| {span} | {group['eligible_posts']:,} / {group['posts']:,} | "
+                     f"{group['eligible_views']:,} | {group['eligible_subscribes']:,} | {value} |")
+        omissions.append(f"| {key.title()} | {group['missing_views']:,} | "
+                         f"{group['zero_views']:,} | {group['missing_subscribes']:,} |")
+    lines.extend([
+        "",
+        "Each period includes its first date and excludes its end. Totals count only posts "
+        "with positive views and a known subscription count.",
+        "",
+        "## Coverage",
+        "",
+        "| Period | Missing views | Zero views | Missing subscribes |",
+        "| --- | ---: | ---: | ---: |",
+        *omissions,
+        "",
+        f"Of {coverage['rows']:,} supplied posts, {coverage['undated']:,} were undated, "
+        f"{coverage['too_recent_or_future']:,} fell on or after the cutoff and {coverage['older']:,} "
+        "predated both periods.",
+        "",
+        "Missing counts can overlap. Older posts have had longer to accumulate views. "
+        "These totals cannot establish what caused a difference.",
+    ])
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", help="Aggregate CSV or rank_posts JSON file, or - for stdin")
     parser.add_argument("--as-of", required=True, help="Capture date (UTC) or timestamp with offset")
+    parser.add_argument("--format", choices=("json", "markdown"), default="json",
+                        help="Detailed JSON (default) or a Markdown summary without row identifiers")
     args = parser.parse_args()
     try:
         if args.input == "-":
@@ -149,7 +201,7 @@ def main():
         print("Cannot compare this input. Check the capture date, aggregate columns, single publication, "
               "unique IDs and limits in performance.md.", file=sys.stderr)
         return 2
-    print(json.dumps(result, indent=2))
+    print(markdown(result) if args.format == "markdown" else json.dumps(result, indent=2))
     return 0
 
 

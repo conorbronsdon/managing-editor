@@ -48,7 +48,8 @@ python3 -B scripts/compare.py examples/aggregate.csv --as-of 2026-07-01
 The sample shows why two posts with four subscriptions over 1,000 total
 views yield four subscriptions per 1,000. Two other posts lack usable pairs.
 [Use your own aggregate CSV or a rank_posts page](performance.md) with the
-optional offline helper. The skill works without Python.
+optional offline helper. Add `--format markdown` for a short comparison
+without identifying fields. The skill works without Python.
 
 ## Optional integrations
 
