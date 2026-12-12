@@ -21,10 +21,15 @@ installation, model or Substack account is required.
 4. **Export brief** creates Markdown. Review it before sharing it with a
    model or colleague. For example, ask Managing Editor to find the weakest
    promise and revise the plan to fit your weekly hours.
+5. **Export dates (.ics)** downloads a snapshot of all dated headlines as
+   private, all-day events that leave your availability free. Evidence,
+   voice labels, other notes and the backlog stay out. Check calendar
+   sharing before import. Calendar apps may duplicate repeated imports.
+   Changes to your plan don’t sync automatically.
 
 The optional voice register is a reminder. The planner never loads a profile
 or connects to a publication. All dates are planning targets. The planner
-does not publish, create drafts or schedule posts. Store both files privately.
+does not publish, create drafts or schedule posts. Store all files privately.
 Plan imports accept up to 100 issues and 3 MiB.
 
 ## Install

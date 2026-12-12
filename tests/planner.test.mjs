@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const page = readFileSync(new URL("../planner.html", import.meta.url), "utf8");
 const source = page.match(/<script id="model">([\s\S]+?)<\/script>/)[1];
-const model = runInNewContext(source + "\n({validatePlan,example,shift,weekOf,workload,issue,nextSlot,blank,brief,isReady,calendar})");
+const model = runInNewContext(source + "\n({validatePlan,example,shift,weekOf,workload,issue,nextSlot,blank,brief,isReady,calendar,calendarFile})",{crypto:globalThis.crypto,TextEncoder});
 const example = () => model.example("2026-12-28");
 
 test("calendar groups Monday through Sunday across leap days and new year", () => {
@@ -56,4 +56,35 @@ test("reject malformed, impossible and over-limit data before replacing a plan",
 test("file has no remote scripts, embedded analytics, automatic storage or external fetches", () => {
   assert.match(page,/default-src 'none'/);
   assert.doesNotMatch(page,/\b(?:localStorage|sessionStorage|indexedDB|XMLHttpRequest|fetch\(|sendBeacon|innerHTML|document\.write)\b|<script[^>]* src=/);
+});
+
+test("calendar exports dated headlines only, escapes text and folds UTF-8 lines", () => {
+  const plan=example();
+  plan.issues[1].date=plan.issues[0].date;
+  plan.issues[0].headline="Book, club; Q\\A "+"🦀".repeat(60);
+  const data=model.calendarFile(plan,new Date("2026-12-01T05:12:13Z"));
+  assert.ok(data.endsWith("END:VCALENDAR\r\n"));
+  for(const line of data.split("\r\n")) assert.ok(Buffer.byteLength(line)<=75);
+  const unfolded=data.replaceAll("\r\n ","");
+  assert.ok(unfolded.includes("SUMMARY:Book\\, club\\; Q\\\\A "+"🦀".repeat(60)+"\r\n"));
+  assert.equal(data.match(/DTSTART;VALUE=DATE:20270101/g).length,2);
+  assert.equal(data.match(/DTSTAMP:20261201T051213Z/g).length,3);
+  assert.equal(data.match(/CLASS:PRIVATE\r\nTRANSP:TRANSPARENT/g).length,3);
+  assert.doesNotMatch(data,/facilitator|Newsletter|Reading Circle|short books|ATTENDEE|ORGANIZER|VALARM/);
+});
+
+test("calendar IDs survive rescheduling and import, including legacy plans", () => {
+  const old=example();
+  delete old.issues[0].id;
+  const plan=model.validatePlan(old);
+  const copy=model.validatePlan(JSON.parse(JSON.stringify(plan)));
+  copy.issues[0].date="2027-03-01";
+  copy.issues[0].headline="Changed";
+  const ids=p=>model.calendarFile(p).match(/^UID:.+$/gm).sort();
+  assert.deepEqual(ids(copy),ids(plan));
+  assert.equal(new Set(ids(copy)).size,3);
+  for(const id of [copy.issues[1].id,"malformed\r\nATTENDEE:bad",null]) {
+    copy.issues[0].id=id;
+    assert.throws(()=>model.validatePlan(copy));
+  }
 });

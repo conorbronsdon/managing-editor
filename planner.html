@@ -175,6 +175,9 @@ details p{margin-bottom:.65rem;max-width:48ch}
       <div id="empty" hidden></div>
       <div class="between">
         <span id="status" role="status"></span>
+      </div>
+      <div class="between">
+        <button id="dates">Export dates (.ics)</button>
         <button class="plain" id="print">Print plan</button>
       </div>
       <details class="note">
@@ -182,7 +185,7 @@ details p{margin-bottom:.65rem;max-width:48ch}
         <p>Choose an issue to edit it. Dates sort the calendar. Clear a date to move an issue to the backlog. Capacity includes every dated issue in a Monday–Sunday week.</p>
         <p>A brief is ready for editorial review when it has a headline, a reader promise, an evidence plan and a next action. This checklist cannot verify facts or approve a draft.</p>
         <p>Voice register is just a label, such as “newsletter”. The planner never reads voice files. Select your own Write Like Me profile separately if you want a voice match.</p>
-        <p>Save plan downloads an editable JSON file. Export brief downloads Markdown for review. Keep both private. Closing the tab discards unsaved edits.</p>
+        <p>Save plan downloads an editable JSON file. Export brief downloads Markdown for review. Export dates downloads an all-day calendar with dates and headlines only. Check your calendar’s sharing settings before importing it. Keep these files private. Closing the tab discards unsaved edits.</p>
         <button id="sample">Load example</button>
       </details>
     </section>
@@ -238,7 +241,8 @@ function validDay(day) {
 const validHours = value => typeof value==="number" && value>=0.5 && value<=168 && Number.isInteger(value*2);
 const isReady = issue => ["headline","promise","evidence","action"].every(field=>issue[field].trim());
 const blank = () => ({version:1,publication:"",audience:"",register:"",capacity:4,issues:[]});
-const issue = (date="") => ({headline:"",date,format:"Guide",hours:2,promise:"",evidence:"",action:"",fallback:""});
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte=>byte.toString(16).padStart(2,"0")).join("");
+const issue = (date="") => ({id:newId(),headline:"",date,format:"Guide",hours:2,promise:"",evidence:"",action:"",fallback:""});
 function example(today) {
   const friday = shift(today,(5-parseDay(today).getUTCDay()+7)%7||7);
   return {...blank(),publication:"The Reading Circle",audience:"People hosting their first book club",register:"Newsletter",
@@ -270,15 +274,45 @@ function validatePlan(raw) {
   }
   const base=textFields(raw,planFields);
   check(raw.version===1 && validHours(raw.capacity) && Array.isArray(raw.issues) && raw.issues.length<=100);
+  const ids=new Set();
   const issues=raw.issues.map(row=>{
     const text=textFields(row,issueFields);
     check((row.date==="" || validDay(row.date)) && validHours(row.hours) && formats.includes(row.format));
-    return {...text,date:row.date,hours:row.hours,format:row.format};
+    const id=row.id===undefined ? newId() : row.id;
+    check(typeof id==="string" && /^[0-9a-f]{32}$/.test(id) && !ids.has(id));
+    ids.add(id);
+    return {...text,id,date:row.date,hours:row.hours,format:row.format};
   });
   return {...base,version:1,capacity:raw.capacity,issues};
 }
 function calendar(plan) {
   return plan.issues.filter(row=>row.date).sort((a,b)=>a.date.localeCompare(b.date));
+}
+// RFC 5545 folds at 75 octets, including the continuation space.
+function calendarFile(plan,now=new Date()) {
+  const encoder=new TextEncoder();
+  function fold(line) {
+    let output="", width=0;
+    for (const character of line) {
+      const bytes=encoder.encode(character).length;
+      if (width+bytes>75) {
+        output+="\r\n ";
+        width=1;
+      }
+      output+=character;
+      width+=bytes;
+    }
+    return output;
+  }
+  const stamp=now.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Managing Editor//Offline Planner//EN"];
+  for (const row of calendar(plan)) {
+    const title=row.headline.replace(/[\x00-\x1F\x7F]/g," ").trim().replace(/[\\,;]/g,"\\$&") || "Untitled issue";
+    lines.push("BEGIN:VEVENT","UID:"+row.id+"@managing-editor.invalid","DTSTAMP:"+stamp,
+      "DTSTART;VALUE=DATE:"+row.date.replaceAll("-",""),"SUMMARY:"+title,
+      "CLASS:PRIVATE","TRANSP:TRANSPARENT","END:VEVENT");
+  }
+  return [...lines,"END:VCALENDAR",""].map(fold).join("\r\n");
 }
 function workload(plan) {
   const weeks=new Map();
@@ -364,6 +398,7 @@ function display() {
   byId("heavy").textContent=overloaded+(overloaded===1?" week":" weeks");
   byId("heavy").style.color=overloaded?"var(--rust)":"";
   byId("export").disabled=plan.issues.length===0;
+  byId("dates").disabled=!planned.length;
   byId("print").disabled=plan.issues.length===0;
   byId("calendar").setAttribute("aria-pressed",String(!backlog));
   byId("backlog").setAttribute("aria-pressed",String(backlog));
@@ -507,6 +542,11 @@ byId("save").onclick=()=>{
   download("editorial-plan.json",JSON.stringify(validatePlan(plan),null,2),"application/json");
   dirty=false;
   message("Plan download requested. Check your downloads.");
+};
+byId("dates").onclick=()=>{
+  if (!validateInputs()) return;
+  download("editorial-dates.ics",calendarFile(validatePlan(plan)),"text/calendar;charset=utf-8");
+  message(dirty?"Dates exported. Save the plan to keep edits.":"Calendar download requested.");
 };
 byId("export").onclick=()=>{
   if(!validateInputs()) return;
