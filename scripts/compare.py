@@ -40,27 +40,61 @@ def timestamp(value):
     return parsed.astimezone(UTC)
 
 
-def read_rows(text):
-    if text.lstrip().startswith("{"):
-        page = json.loads(text)
-        if "format_version" in page or "command" in page:
-            version = page.get("format_version")
-            if (type(version) is not int or version != 1 or page.get("ok") is not True
-                    or page.get("command") != "analytics rank" or not isinstance(page.get("data"), dict)
-                    or label(page["publication"]) != label(page["data"]["publication"])):
-                raise ValueError("expected a successful analytics rank export for one publication")
-            page = page["data"]
-        if page.get("source") != "publication_email_stats" or not isinstance(page.get("rows"), list):
-            raise ValueError("expected rank_posts output")
-        rows = []
+def rank_page(page):
+    if not isinstance(page, dict):
+        raise ValueError("expected JSON object")
+    if "format_version" in page or "command" in page:
+        version = page.get("format_version")
+        if (type(version) is not int or version != 1 or page.get("ok") is not True
+                or page.get("command") != "analytics rank" or not isinstance(page.get("data"), dict)
+                or label(page["publication"]) != label(page["data"]["publication"])):
+            raise ValueError("expected a successful analytics rank export for one publication")
+        page = page["data"]
+    if page.get("source") != "publication_email_stats" or not isinstance(page.get("rows"), list):
+        raise ValueError("expected rank_posts output")
+    if "returned" in page and page["returned"] != len(page["rows"]):
+        raise ValueError("inconsistent page")
+    return page
+
+
+def read_ranking(text):
+    try:
+        pages = [rank_page(json.loads(text))]
+    except json.JSONDecodeError:
+        # CLI output is one complete JSON object per line. Keep accepting a
+        # single pretty-printed MCP result as well.
+        lines = [line for line in text.split("\n") if line.strip()]
+        if len(lines) > 500:
+            raise ValueError("too many pages")
+        pages = [rank_page(json.loads(line)) for line in lines]
+    first = pages[0]
+    rows = []
+    for page in pages:
+        if len(pages) > 1:
+            size = len(page["rows"])
+            offset, total = page["offset"], page["total"]
+            metric = label(page["metric"])
+            expected_offset = first["offset"] + len(rows)
+            end = offset + size
+            if (type(offset) is not int or type(total) is not int or offset < 0
+                    or not 1 <= size <= 20 or end > total
+                    or offset != expected_offset
+                    or page["has_more"] is not (end < total)
+                    or page["next_offset"] != (end if page["has_more"] else None)
+                    or metric != first["metric"] or page["direction"] not in ("asc", "desc")
+                    or any(page[key] != first[key] for key in ("publication", "total", "direction"))):
+                raise ValueError("pages must be consecutive and use the same query")
         for item in page["rows"]:
             metrics = item["metrics"]
             rows.append((page["publication"], item["post_id"], item["post_date"], item["type"],
                          metrics.get("views"), metrics.get("subscribes")))
-        if "returned" in page and page["returned"] != len(rows):
-            raise ValueError("inconsistent page")
-        partial = page.get("offset") != 0 or page.get("total") != len(rows) or bool(page.get("has_more"))
-        return rows, "rank_posts", partial
+    partial = first.get("offset") != 0 or first.get("total") != len(rows) or bool(pages[-1].get("has_more"))
+    return rows, "rank_posts", partial, len(pages)
+
+
+def read_rows(text):
+    if text.lstrip().startswith("{"):
+        return read_ranking(text)
     reader = csv.DictReader(StringIO(text), strict=True)
     if sorted(reader.fieldnames or []) != sorted(COLUMNS):
         raise ValueError("expected aggregate CSV columns")
@@ -69,7 +103,7 @@ def read_rows(text):
         if None in row or None in row.values():
             raise ValueError("incomplete row")
         rows.append(tuple(row[key] for key in COLUMNS))
-    return rows, "csv", None
+    return rows, "csv", None, 0
 
 
 def summarize(rows):
@@ -99,7 +133,7 @@ def cohort(rows, start, end):
 
 
 def compare(text, as_of):
-    rows, source, partial = read_rows(text)
+    rows, source, partial, pages = read_rows(text)
     if not rows or len(rows) > 10000:
         raise ValueError("invalid row count")
     end = as_of - timedelta(days=7)
@@ -131,7 +165,7 @@ def compare(text, as_of):
     return {
         "publication": publication, "source": source, "as_of": as_of.isoformat(),
         "coverage": {"rows": len(rows), "undated": undated, "too_recent_or_future": too_new,
-                     "older": older, "partial_page": partial},
+                     "older": older, "partial_page": partial, **({"pages": pages} if pages else {})},
         "caveat": "Only supplied rows. These are current totals grouped by post date. "
                   "Older posts have had longer to accumulate views. Missing counts are unknown.",
         "recent": cohort(recent, middle, end), "previous": cohort(previous, start, middle),
@@ -141,11 +175,14 @@ def compare(text, as_of):
 def markdown(report):
     """Use fixed labels and aggregate numbers only. Do not copy row text into Markdown."""
     coverage = report["coverage"]
+    partial = "Partial page set" if coverage.get("pages", 0) > 1 else "Partial page"
     page_note = {
         None: "CSV completeness is unknown.",
-        True: "**Partial page.** The selected ranking can skew this comparison.",
-        False: "This page matches the reported total for the query.",
+        True: f"**{partial}.** The selected ranking can skew this comparison.",
+        False: "Supplied rows match the reported total for the query.",
     }[coverage["partial_page"]]
+    if coverage.get("pages", 0) > 1:
+        page_note += f" {coverage['pages']} separate reads may reflect changes between requests."
     lines = [
         "# Subscription efficiency",
         "",
@@ -213,7 +250,7 @@ def main():
             return 2
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError, RecursionError, csv.Error):
         print("Cannot compare this input. Check the capture date, aggregate columns, single publication, "
-              "unique IDs and limits in performance.md.", file=sys.stderr)
+              "unique IDs, consecutive pages and limits in performance.md.", file=sys.stderr)
         return 2
     print(markdown(result) if args.format == "markdown" else json.dumps(result, indent=2))
     return 0

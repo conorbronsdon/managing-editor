@@ -42,6 +42,26 @@ your read in place of the example. A busy publication may have too few
 older sends in its latest 20 results to compare both periods. The partial
 page warning stays in the report.
 
+### Combine consecutive pages
+
+For more frequent sends, provide consecutive results as newline-delimited JSON,
+one compact object per line. Use each preceding result’s `next_offset` and
+the same ordering, publication and capture date. For example, with two
+previously captured CLI results you can run
+
+```sh
+cat page-0.json page-20.json |
+  python3 -B scripts/compare.py - --publication weekly --as-of 2026-07-01 --format markdown
+```
+
+Each file must end with a newline, as the CLI output does. Keep saved
+pages private. The helper rejects gaps, repeated IDs, inconsistent pagination
+and changes to the metric, direction, reported total or publication. The
+combined input can contain up to 500 pages and must fit the same 4 MiB
+limit. A series that starts after offset zero or ends early is still partial.
+Even a complete series comes from separate reads. Counts and ordering can
+change between requests. Use a new set of captures if a check fails.
+
 ## Input
 
 Use a UTF-8 file up to 4 MiB and 10,000 rows with one publication and unique
@@ -51,7 +71,7 @@ positive numeric post IDs. The script accepts either
   order. Use whole nonnegative counts. Leave unavailable counts blank.
   Use ISO dates or timestamps with an offset. Leave unknown dates blank.
   Do not supply subscriber exports, individual email addresses or private text.
-- The structured JSON result from one Substack MCP `rank_posts` call.
+- Structured JSON from one or more Substack MCP `rank_posts` calls.
   Supply either the result object or the successful version 1 JSON output
   of `substack-mcp analytics rank`. Do not include Markdown fences.
   A ranked page can be highly selective. Treat a partial page as a sample

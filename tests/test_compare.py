@@ -99,3 +99,32 @@ class CompareTests(unittest.TestCase):
                         dict(publication="other"), dict(data=dict(page, returned=5))]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 compare(json.dumps(dict(export, **changes)), NOW)
+
+    def test_consecutive_cli_pages_keep_paired_counts_and_coverage(self):
+        from scripts.compare import markdown
+        def page(index, day):
+            data = dict(source="publication_email_stats", publication="weekly", offset=index,
+                        returned=1, total=3, has_more=index < 2, next_offset=index + 1 if index < 2 else None,
+                        metric="post_date", direction="desc",
+                        rows=[dict(post_id=index + 1, post_date=day, type="newsletter",
+                                   metrics=dict(views=100, subscribes=index))])
+            return dict(format_version=1, ok=True, command="analytics rank", publication="weekly", data=data)
+        pages = [page(i, day) for i, day in enumerate(["2026-06-04", "2026-06-01", "2026-05-04"])]
+        def stream(items):
+            return "\n".join(json.dumps(item) for item in items) + "\n"
+        result = compare(stream(pages), NOW)
+        self.assertEqual(result["coverage"]["pages"], 3)
+        self.assertFalse(result["coverage"]["partial_page"])
+        self.assertEqual(result["recent"]["subscribes_per_1000_views"], 5)
+        self.assertEqual(result["previous"]["subscribes_per_1000_views"], 20)
+        self.assertIn("3 separate reads", markdown(result))
+        for subset in (pages[:2], pages[1:]):
+            self.assertTrue(compare(stream(subset), NOW)["coverage"]["partial_page"])
+        for invalid in ([pages[0], pages[2]], pages[::-1], pages + [pages[2]]):
+            with self.assertRaises(ValueError):
+                compare(stream(invalid), NOW)
+        for change in [dict(metric="views"), dict(direction="asc"), dict(total=4), dict(next_offset=10),
+                       dict(has_more=False), dict(rows=pages[0]["data"]["rows"]), dict(publication="other")]:
+            middle = dict(pages[1], data=dict(pages[1]["data"], **change))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                compare(stream([pages[0], middle, pages[2]]), NOW)
