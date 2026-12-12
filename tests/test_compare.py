@@ -1,0 +1,59 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from scripts.compare import compare, timestamp
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = (ROOT / "examples/aggregate.csv").read_text()
+HEADER = EXAMPLE.splitlines()[0] + "\n"
+NOW = timestamp("2026-07-01")
+
+
+class CompareTests(unittest.TestCase):
+    def test_weighted_rate_and_missing_pairs(self):
+        report = compare(EXAMPLE, NOW)
+        self.assertEqual(report["recent"]["subscribes_per_1000_views"], 4.0)
+        self.assertEqual(report["previous"]["subscribes_per_1000_views"], 2.0)
+        self.assertEqual(report["recent"]["eligible_posts"], 2)
+        self.assertEqual(report["recent"]["missing_subscribes"], 1)
+        self.assertEqual(report["recent"]["zero_views"], 1)
+        self.assertIsNone(report["recent"]["by_type"][1]["subscribes_per_1000_views"])
+        self.assertEqual(report["coverage"]["too_recent_or_future"], 1)
+
+    def test_utc_boundaries_and_coverage(self):
+        rows = ["2026-04-28", "2026-04-29", "2026-05-27", "2026-06-24T01:00:00+02:00", "2026-06-24", ""]
+        report = compare(HEADER + "".join(f"one,{i},{d},,1,0\n" for i, d in enumerate(rows, 1)), NOW)
+        self.assertEqual(report["recent"]["posts"], 2)
+        self.assertEqual(report["previous"]["posts"], 1)
+        self.assertEqual(report["previous"]["subscribes_per_1000_views"], 0)
+        self.assertEqual(report["coverage"], dict(rows=6, undated=1, too_recent_or_future=1, older=1, partial_page=None))
+
+    def test_single_page_omits_private_fields(self):
+        page = dict(source="publication_email_stats", publication="one", total=2, offset=0,
+                    rows=[dict(post_id=1, post_date="2026-06-01", type=None, title="private-title",
+                               metrics=dict(views=500, subscribes=None))])
+        report = compare(json.dumps(page), NOW)
+        self.assertNotIn("private-title", json.dumps(report))
+        self.assertTrue(report["coverage"]["partial_page"])
+        self.assertIsNone(report["recent"]["subscribes_per_1000_views"])
+        self.assertIsNone(report["previous"]["subscribes_per_1000_views"])
+
+    def test_invalid_rows(self):
+        for extra in ("other,7,2026-06-12,,0,0", "example,01,2026-06-12,,0,0", "example,7,2026-06-12,,-1,0",
+                      "example,7,2026-06-12,,1.5,0", "example,7,2026-06-12T00:00:00,,1,0",
+                      "example,7,2026-06-12,,1,0,extra", "example,7,2026-06-12,,1"):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                compare(EXAMPLE + extra, NOW)
+
+    def test_cli_stdin_and_error_privacy(self):
+        command = [sys.executable, "-B", str(ROOT / "scripts/compare.py"), "-", "--as-of", "2026-07-01"]
+        result = subprocess.run(command, input=EXAMPLE, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout), compare(EXAMPLE, NOW))
+        for data in (HEADER + "private-content", "private-content" * 300000):
+            error = subprocess.run(command, input=data, capture_output=True, text=True)
+            self.assertEqual(error.returncode, 2)
+            self.assertEqual(error.stdout, "")
+            self.assertNotIn("private-content", error.stderr)

@@ -1,0 +1,157 @@
+"""Compare one publication's current totals by post date. No network or file writes."""
+import argparse
+import csv
+from datetime import date, datetime, time, timedelta, timezone
+from io import StringIO
+import json
+from pathlib import Path
+import re
+import sys
+
+UTC = timezone.utc
+MAX_BYTES = 4 * 1024 * 1024
+COLUMNS = ("publication", "post_id", "post_date", "type", "views", "subscribes")
+
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 128 or not value.isprintable():
+        raise ValueError("invalid label")
+    return value.strip()
+
+
+def count(value):
+    if value in ("", None):
+        return None
+    if type(value) not in (int, str) or not re.fullmatch("[0-9]{1,16}", str(value)):
+        raise ValueError("invalid count")
+    return int(value)
+
+
+def timestamp(value):
+    if value in ("", None):
+        return None
+    if not isinstance(value, str):
+        raise ValueError("invalid date")
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", value):
+        return datetime.combine(date.fromisoformat(value), time(), UTC)
+    parsed = datetime.fromisoformat(value.removesuffix("Z") + ("+00:00" if value.endswith("Z") else ""))
+    if parsed.tzinfo is None:
+        raise ValueError("timestamp missing offset")
+    return parsed.astimezone(UTC)
+
+
+def read_rows(text):
+    if text.lstrip().startswith("{"):
+        page = json.loads(text)
+        if page.get("source") != "publication_email_stats" or not isinstance(page.get("rows"), list):
+            raise ValueError("expected rank_posts output")
+        rows = []
+        for item in page["rows"]:
+            metrics = item["metrics"]
+            rows.append((page["publication"], item["post_id"], item["post_date"], item["type"],
+                         metrics.get("views"), metrics.get("subscribes")))
+        return rows, "rank_posts", page.get("offset") != 0 or page.get("total") != len(rows)
+    reader = csv.DictReader(StringIO(text), strict=True)
+    if sorted(reader.fieldnames or []) != sorted(COLUMNS):
+        raise ValueError("expected aggregate CSV columns")
+    rows = []
+    for row in reader:
+        if None in row or None in row.values():
+            raise ValueError("incomplete row")
+        rows.append(tuple(row[key] for key in COLUMNS))
+    return rows, "csv", None
+
+
+def summarize(rows):
+    paired = [r for r in rows if r["views"] and r["subscribes"] is not None]
+    views = sum(r["views"] for r in paired)
+    outcomes = sum(r["subscribes"] for r in paired)
+    return {
+        "posts": len(rows), "eligible_posts": len(paired),
+        "eligible_views": views, "eligible_subscribes": outcomes,
+        "subscribes_per_1000_views": round(1000 * outcomes / views, 4) if views else None,
+        "missing_views": sum(r["views"] is None for r in rows),
+        "zero_views": sum(r["views"] == 0 for r in rows),
+        "missing_subscribes": sum(r["subscribes"] is None for r in rows),
+    }
+
+
+def cohort(rows, start, end):
+    groups = {}
+    for row in rows:
+        groups.setdefault(row["type"], []).append(row)
+    return {
+        "start_inclusive": start.isoformat(), "end_exclusive": end.isoformat(),
+        **summarize(rows),
+        "by_type": [{"type": key, **summarize(group)} for key, group in groups.items()],
+        "evidence": rows,
+    }
+
+
+def compare(text, as_of):
+    rows, source, partial = read_rows(text)
+    if not rows or len(rows) > 10000:
+        raise ValueError("invalid row count")
+    end = as_of - timedelta(days=7)
+    middle = end - timedelta(days=28)
+    start = middle - timedelta(days=28)
+    publication = label(rows[0][0])
+    ids = set()
+    recent, previous = [], []
+    undated = too_new = older = 0
+    for key, post_id, post_date, kind, views, subscribes in rows:
+        if label(key) != publication:
+            raise ValueError("mixed publications")
+        post_id = count(post_id)
+        if not post_id or post_id in ids:
+            raise ValueError("missing or repeated post ID")
+        ids.add(post_id)
+        when = timestamp(post_date)
+        row = {"post_id": post_id, "post_date": when.isoformat() if when else None,
+               "type": label(kind) if kind not in ("", None) else None,
+               "views": count(views), "subscribes": count(subscribes)}
+        if when is None:
+            undated += 1
+        elif when >= end:
+            too_new += 1
+        elif when < start:
+            older += 1
+        else:
+            (recent if when >= middle else previous).append(row)
+    return {
+        "publication": publication, "source": source, "as_of": as_of.isoformat(),
+        "coverage": {"rows": len(rows), "undated": undated, "too_recent_or_future": too_new,
+                     "older": older, "partial_page": partial},
+        "caveat": "Only supplied rows. These are current totals grouped by post date. "
+                  "Older posts have had longer to accumulate views. Missing counts are unknown.",
+        "recent": cohort(recent, middle, end), "previous": cohort(previous, start, middle),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", help="Aggregate CSV or rank_posts JSON file, or - for stdin")
+    parser.add_argument("--as-of", required=True, help="Capture date (UTC) or timestamp with offset")
+    args = parser.parse_args()
+    try:
+        if args.input == "-":
+            data = sys.stdin.buffer.read(MAX_BYTES + 1)
+        else:
+            path = Path(args.input)
+            if not path.is_file():
+                raise ValueError("not a regular file")
+            with path.open("rb") as stream:
+                data = stream.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise ValueError("oversized input")
+        result = compare(data.decode("utf-8-sig"), timestamp(args.as_of))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError, RecursionError, csv.Error):
+        print("Cannot compare this input. Check the capture date, aggregate columns, single publication, "
+              "unique IDs and limits in performance.md.", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
