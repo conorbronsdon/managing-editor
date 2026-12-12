@@ -25,6 +25,23 @@ denominators and missing counts. It leaves out publication keys, post IDs,
 individual dates and type labels. Aggregate counts may still be sensitive.
 Review them before sharing with a model or colleague.
 
+## Pipe in Substack MCP analytics
+
+With a configured [Substack MCP](https://github.com/conorbronsdon/substack-mcp)
+CLI, choose your exact publication key and use the UTC capture date.
+
+```sh
+substack-mcp analytics rank --publication weekly --metric post_date --direction desc --limit 20 |
+  python3 -B scripts/compare.py - --publication weekly --as-of 2026-07-01 --format markdown
+```
+
+For a single default publication, omit the first `--publication weekly`
+and use `--publication default` on the Python command. The first command
+reads one page from Substack. The second works locally. Use the date of
+your read in place of the example. A busy publication may have too few
+older sends in its latest 20 results to compare both periods. The partial
+page warning stays in the report.
+
 ## Input
 
 Use a UTF-8 file up to 4 MiB and 10,000 rows with one publication and unique
@@ -35,7 +52,8 @@ positive numeric post IDs. The script accepts either
   Use ISO dates or timestamps with an offset. Leave unknown dates blank.
   Do not supply subscriber exports, individual email addresses or private text.
 - The structured JSON result from one Substack MCP `rank_posts` call.
-  Only use the result object, without a tool envelope or Markdown fences.
+  Supply either the result object or the successful version 1 JSON output
+  of `substack-mcp analytics rank`. Do not include Markdown fences.
   A ranked page can be highly selective. Treat a partial page as a sample
   and check the ordering before making any recommendation.
 

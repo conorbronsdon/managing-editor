@@ -43,6 +43,13 @@ def timestamp(value):
 def read_rows(text):
     if text.lstrip().startswith("{"):
         page = json.loads(text)
+        if "format_version" in page or "command" in page:
+            version = page.get("format_version")
+            if (type(version) is not int or version != 1 or page.get("ok") is not True
+                    or page.get("command") != "analytics rank" or not isinstance(page.get("data"), dict)
+                    or label(page["publication"]) != label(page["data"]["publication"])):
+                raise ValueError("expected a successful analytics rank export for one publication")
+            page = page["data"]
         if page.get("source") != "publication_email_stats" or not isinstance(page.get("rows"), list):
             raise ValueError("expected rank_posts output")
         rows = []
@@ -50,7 +57,10 @@ def read_rows(text):
             metrics = item["metrics"]
             rows.append((page["publication"], item["post_id"], item["post_date"], item["type"],
                          metrics.get("views"), metrics.get("subscribes")))
-        return rows, "rank_posts", page.get("offset") != 0 or page.get("total") != len(rows)
+        if "returned" in page and page["returned"] != len(rows):
+            raise ValueError("inconsistent page")
+        partial = page.get("offset") != 0 or page.get("total") != len(rows) or bool(page.get("has_more"))
+        return rows, "rank_posts", partial
     reader = csv.DictReader(StringIO(text), strict=True)
     if sorted(reader.fieldnames or []) != sorted(COLUMNS):
         raise ValueError("expected aggregate CSV columns")
@@ -184,6 +194,7 @@ def main():
     parser.add_argument("--as-of", required=True, help="Capture date (UTC) or timestamp with offset")
     parser.add_argument("--format", choices=("json", "markdown"), default="json",
                         help="Detailed JSON (default) or a Markdown summary without row identifiers")
+    parser.add_argument("--publication", help="Reject input for a different publication key")
     args = parser.parse_args()
     try:
         if args.input == "-":
@@ -197,6 +208,9 @@ def main():
         if len(data) > MAX_BYTES:
             raise ValueError("oversized input")
         result = compare(data.decode("utf-8-sig"), timestamp(args.as_of))
+        if args.publication is not None and label(args.publication) != result["publication"]:
+            print("This report belongs to a different publication. Check the selected key.", file=sys.stderr)
+            return 2
     except (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError, RecursionError, csv.Error):
         print("Cannot compare this input. Check the capture date, aggregate columns, single publication, "
               "unique IDs and limits in performance.md.", file=sys.stderr)

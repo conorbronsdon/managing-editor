@@ -80,3 +80,22 @@ class CompareTests(unittest.TestCase):
             self.assertTrue(summary.splitlines()[6].endswith("| " + expected + " |"))
             self.assertNotIn("999999", summary)
             self.assertNotIn("private", summary)
+
+    def test_rank_cli_pipe_and_publication_guard(self):
+        page = dict(source="publication_email_stats", publication="weekly", offset=0, returned=1,
+                    total=2, has_more=True, rows=[dict(post_id=42, post_date="2026-06-01", type=None,
+                                                      metrics=dict(views=1000, subscribes=5))])
+        export = dict(format_version=1, ok=True, command="analytics rank", publication="weekly", data=page)
+        self.assertEqual(compare(json.dumps(export), NOW), compare(json.dumps(page), NOW))
+        command = [sys.executable, "-B", str(ROOT / "scripts/compare.py"), "-", "--as-of", "2026-07-01",
+                   "--publication"]
+        good = subprocess.run(command + ["weekly"], input=json.dumps(export), capture_output=True, text=True)
+        self.assertEqual(json.loads(good.stdout)["recent"]["subscribes_per_1000_views"], 5)
+        bad = subprocess.run(command + ["other"], input=json.dumps(export), capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 2)
+        self.assertEqual(bad.stdout, "")
+        self.assertNotIn("weekly", bad.stderr)
+        for changes in [dict(command="posts search"), dict(format_version=2), dict(ok=False),
+                        dict(publication="other"), dict(data=dict(page, returned=5))]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                compare(json.dumps(dict(export, **changes)), NOW)
