@@ -55,7 +55,16 @@ test("reject malformed, impossible and over-limit data before replacing a plan",
 
 test("file has no remote scripts, embedded analytics, automatic storage or external fetches", () => {
   assert.match(page,/default-src 'none'/);
-  assert.doesNotMatch(page,/\b(?:localStorage|sessionStorage|indexedDB|XMLHttpRequest|fetch\(|sendBeacon|innerHTML|document\.write)\b|<script[^>]* src=/);
+  const forbidden=/\b(?:localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|innerHTML|document\.write)\b|\bfetch\s*\(|<script[^>]* src=/;
+  assert.match('fetch("https://example.com/collect")',forbidden);
+  assert.match("fetch(url)",forbidden);
+  assert.doesNotMatch(page,forbidden);
+});
+
+test("saving keeps the close warning and printed fields keep line breaks", () => {
+  const save=page.match(/byId\("save"\)\.onclick=\(\)=>\{([\s\S]+?)\n\};/)[1];
+  assert.doesNotMatch(save,/dirty\s*=\s*false/);
+  assert.match(page,/#paper p\{[^}]*white-space:pre-wrap/);
 });
 
 test("calendar exports dated headlines only, escapes text and folds UTF-8 lines", () => {

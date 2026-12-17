@@ -118,7 +118,7 @@ details p{margin-bottom:.65rem;max-width:48ch}
   #paper article{break-inside:avoid;border-top:1px solid;padding:1rem 0}
   #paper h1{font-size:24pt;margin-bottom:.5rem}
   #paper h2{font-size:16pt;margin:1.25rem 0 .65rem}
-  #paper p{margin:.35rem 0}
+  #paper p{margin:.35rem 0;white-space:pre-wrap}
 }
 </style>
 </head>
@@ -362,7 +362,7 @@ const month=new Intl.DateTimeFormat("en",{month:"short",timeZone:"UTC"});
 const dayLabel=new Intl.DateTimeFormat("en",{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 const issueInputs=[...Object.keys(issueFields),"date","format","hours"];
 const planInputs=[...Object.keys(planFields),"capacity"];
-let plan=example(today), selected=plan.issues[0], backlog=false, dirty=false, revision=0;
+let plan=example(today), selected=plan.issues[0], backlog=false, dirty=false, revision=0, requested=-1;
 function message(text,error=false) {
   byId("alert").hidden=!error;
   byId("alert").textContent=error?text:"";
@@ -520,7 +520,7 @@ byId("remove").onclick=()=>{
   display();
   if (!selected) byId("add").focus();
 };
-const canReplace=()=>!dirty || confirm("Discard unsaved changes to this plan?");
+const canReplace=()=>!dirty || confirm(revision===requested?"Replace this plan? Check that your download finished first.":"Discard unsaved changes to this plan?");
 byId("new").onclick=()=>{
   if (!canReplace()) return;
   replace({...blank(),issues:[issue(today)]},"New plan");
@@ -540,18 +540,19 @@ function download(filename,content,type) {
 byId("save").onclick=()=>{
   if(!validateInputs()) return;
   download("editorial-plan.json",JSON.stringify(validatePlan(plan),null,2),"application/json");
-  dirty=false;
-  message("Plan download requested. Check your downloads.");
+  // The page cannot tell whether the download finished, so keep the close warning.
+  requested=revision;
+  message("Plan download requested. Check your downloads before closing this tab.");
 };
 byId("dates").onclick=()=>{
   if (!validateInputs()) return;
   download("editorial-dates.ics",calendarFile(validatePlan(plan)),"text/calendar;charset=utf-8");
-  message(dirty?"Dates exported. Save the plan to keep edits.":"Calendar download requested.");
+  message(dirty&&revision!==requested?"Dates exported. Save the plan to keep edits.":"Calendar download requested.");
 };
 byId("export").onclick=()=>{
   if(!validateInputs()) return;
   download("editorial-brief.md",brief(validatePlan(plan)),"text/markdown;charset=utf-8");
-  message(dirty?"Brief exported. Save the plan to keep edits.":"Brief download requested.");
+  message(dirty&&revision!==requested?"Brief exported. Save the plan to keep edits.":"Brief download requested.");
 };
 byId("return").onclick=()=>{
   byId("issues").focus({preventScroll:true});
