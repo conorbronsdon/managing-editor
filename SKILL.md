@@ -45,6 +45,10 @@ when no rows qualify. Compare like formats and exposure periods where possible.
 Explain differences in post age or distribution. Present plausible explanations
 as hypotheses. Propose one experiment with a baseline, metric, observation
 window and follow-up decision. Never invent a benchmark.
+For a supplied aggregate CSV or rank_posts result, the [optional offline
+helper](performance.md) can compute paired rates and coverage. Use it only
+with material the writer selected. Never save private data to prepare input.
+If Python or a compatible file is unavailable, use the formula above.
 
 **Repurposing.** Read the source before adapting it. Pull one defensible
 claim and a supporting example. Draft a hook and short version for each
