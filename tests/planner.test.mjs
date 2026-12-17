@@ -53,7 +53,10 @@ test("reject malformed, impossible and over-limit data before replacing a plan",
   }
 });
 
-test("file has no remote scripts, embedded analytics, automatic storage or external fetches", () => {
+// Static text scan only: it checks the CSP and a fixed list of storage and request APIs.
+// It does not cover every element that can load a URL (img, link, iframe, srcset).
+// The "no outbound requests" claim is verified manually in checks.md.
+test("static scan: CSP default-src 'none', no remote script tags, storage or fetch-style APIs", () => {
   assert.match(page,/default-src 'none'/);
   const forbidden=/\b(?:localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|innerHTML|document\.write)\b|\bfetch\s*\(|<script[^>]* src=/;
   assert.match('fetch("https://example.com/collect")',forbidden);
