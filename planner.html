@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Editorial planner · Managing Editor</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper:#f6f4ee; --page:#fffefa; --ink:#212c28; --muted:#59665f; --line:#d7dcd3;
+  --forest:#185240; --mint:#e4f1e8; --rust:#a53615; --warm:#fff0df;
+  --display:Georgia,'Times New Roman',serif;
+  --mono:ui-monospace,'Liberation Mono',monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+.wrap{width:min(1190px,92%);margin:auto}
+header{background:var(--page);border-bottom:1px solid var(--line)}
+header .wrap, .actions, .brand, .between, .row, .tabs, .stats, .eyebrow, .badge{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+header .wrap,.between{justify-content:space-between}
+header .wrap{padding-block:1rem}
+.brand{font:600 1.4rem var(--display);letter-spacing:-.04em}
+.brand svg{color:var(--rust)}
+h1,h2,p,h3{margin:0}
+h1{font:normal clamp(2.3rem,5vw,3.8rem)/1.03 var(--display);letter-spacing:-.05em}
+h2{font:normal 1.7rem/1.2 var(--display);letter-spacing:-.035em}
+h3{font-size:1rem}
+button,input,select,textarea{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+button{background:var(--page);padding:.62rem .96rem;border:1px solid #b8c3ba;border-radius:.5rem;font-size:.875rem;font-weight:600;min-height:42px}
+button:hover{background:#f0f3ed;border-color:var(--forest)}
+button.primary{background:var(--forest);color:white;border-color:var(--forest)}
+button.primary:hover{background:#103d2f}
+button.plain{border:0;background:transparent;color:var(--forest);padding:.5rem}
+button.plain:hover{text-decoration:underline}
+button.danger{color:var(--rust)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #147586;outline-offset:3px}
+[hidden]{display:none!important}
+.lead{padding-block:2.2rem 1.6rem;align-items:flex-end}
+.eyebrow,.kicker{font:600 .735rem/1.45 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.eyebrow{color:var(--rust);margin-bottom:.72rem}
+.eyebrow::before{content:'';width:1.5rem;border-top:2px solid}
+.badge{display:inline-flex;gap:.35rem;background:var(--mint);color:var(--forest);font-size:.79rem;border-radius:.35rem;padding:.25rem .6rem;font-weight:600}
+.badge.warm{background:var(--warm);color:var(--rust)}
+.stats{gap:1.6rem;margin-bottom:.18rem}
+.stats strong{display:block;font:normal 2rem/1.12 var(--display);letter-spacing:-.03em;color:var(--ink)}
+.stats div{color:var(--muted);font-size:.83rem}
+.panel{background:var(--page);border:1px solid var(--line);border-radius:.85rem}
+.context{padding:1rem 1.3rem;margin-bottom:1.4rem;display:grid;grid-template-columns:1.1fr 1.65fr .7fr .95fr;gap:1rem}
+label{display:grid;align-content:start;gap:.4rem;font-size:.845rem;font-weight:620;min-width:0}
+input,select,textarea{font-size:1rem;font-weight:400;min-width:0;width:100%;border:1px solid #bdc7bf;border-radius:.42rem;background:white;padding:.59rem .7rem}
+textarea{resize:vertical;min-height:5.1rem}
+::placeholder{color:#6c756f;opacity:1}
+.grid{display:grid;grid-template-columns:minmax(0, .92fr) minmax(0,1.3fr);gap:1.4rem;align-items:start}
+.sidebar,.editor{min-width:0}
+.sidebar{padding-block:.45rem}
+.tabs{gap:1rem;flex-wrap:nowrap}
+.tabs button{font-size:.93rem;white-space:nowrap;border:0;border-radius:0;padding-inline:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted)}
+.tabs [aria-pressed=true]{border-color:var(--forest);color:var(--forest)}
+#list{list-style:none;padding:0;margin:1rem 0}
+#list li+li{margin-top:.64rem}
+.issue{display:grid;align-items:center;text-align:left;width:100%;gap:.95rem;grid-template-columns:3.35rem 1fr;padding:1.05rem;border-radius:.7rem;border:1px solid var(--line)}
+.issue[aria-current=true]{border-color:var(--forest);box-shadow:inset 3px 0 var(--forest);background:#eef5ef}
+.date{text-align:center;background:var(--paper);padding:.46rem .1rem;border-radius:.4rem;font:600 .75rem var(--mono);color:var(--rust);letter-spacing:.06em}
+[aria-current=true] .date{color:#fff;background:var(--forest)}
+.date b{display:block;font:normal 1.65rem var(--display);color:var(--ink)}
+[aria-current=true] .date b{color:white}
+.issue .name{font:600 1.155rem/1.26 var(--display);letter-spacing:-.018em;overflow-wrap:anywhere;display:block}
+.issue .detail{font-size:.8rem;color:var(--muted);font-weight:480;margin-top:.35rem;display:block}
+.issue .warning,.warning{display:block;color:var(--rust);font-weight:600;font-size:.84rem;margin-top:.4rem}
+.editor{padding:1.45rem 1.6rem;box-shadow:0 6px 24px #30453706}
+#fields{display:grid;gap:1.05rem;margin-top:1.25rem}
+.fields-row{display:grid;grid-template-columns:1.25fr 1fr .65fr;gap:.8rem}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:.85rem}
+.editor .bottom{border-top:1px solid var(--line);margin-top:1.25rem;padding-top:.85rem}
+.note, footer{font-size:.86rem;color:var(--muted)}
+#headline{font:normal 1.38rem/1.3 var(--display)}
+#alert{margin-bottom:1rem;padding:.8rem 1rem;background:var(--warm);color:#84310f;border-radius:.5rem}
+footer{margin-top:2rem!important;border-top:1px solid var(--line);padding:1.2rem 0 2rem}
+#status{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+#empty{border:1px dashed #a7b6ac;padding:1.5rem;border-radius:.6rem;margin:1rem 0;font-size:.94rem}
+summary{padding:.7rem 0;font-size:.9rem;font-weight:650;color:var(--forest)}
+details p{margin-bottom:.65rem;max-width:48ch}
+@media(max-width:960px){
+  .context,.fields-row{grid-template-columns:1fr 1fr}
+  .grid{grid-template-columns:minmax(0,.86fr) minmax(0,1.15fr);gap:1rem}
+  .pair{grid-template-columns:1fr}
+  .fields-row label:first-child{grid-column:1/-1}
+  .editor{padding:1.1rem}
+}
+@media(max-width:760px){
+  .grid{grid-template-columns:1fr}
+  header .wrap{gap:.9rem}
+  .lead{padding-block:1.4rem;gap:1.3rem}
+  .context{padding:1rem;gap:.9rem;margin-bottom:.8rem}
+  .context label:nth-child(-n+2){grid-column:1/-1}
+  .actions{gap:.35rem}
+  button{padding:.54rem .72rem}
+  .issue{padding:.9rem}
+  .editor{scroll-margin-top:1rem}
+  .stats{gap:1.5rem}
+}
+@media(max-width:400px){
+  .stats{gap:1rem}
+  .tabs{gap:.65rem}
+  .context,.fields-row{grid-template-columns:1fr}
+  button{padding:.48rem .6rem}
+}
+.mobile{display:none}
+#paper{display:none}
+@media(max-width:760px){.mobile{display:inline-flex}.sidebar{scroll-margin-top:1rem}}
+@media print {
+  header,footer,main.wrap{display:none}
+  body{background:white}
+  #paper{display:block;font:11pt/1.45 system-ui;overflow-wrap:anywhere}
+  #paper article{break-inside:avoid;border-top:1px solid;padding:1rem 0}
+  #paper h1{font-size:24pt;margin-bottom:.5rem}
+  #paper h2{font-size:16pt;margin:1.25rem 0 .65rem}
+  #paper p{margin:.35rem 0;white-space:pre-wrap}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none">
+        <path d="M3 6h20v23H3z" fill="#d6e6d9"/><path d="M8 3h21v24H8z" fill="#fffefa" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M12 8h13M12 12h10M12 20h7" stroke="currentColor" stroke-width="2"/>
+        <circle cx="24" cy="20" r="2.4" fill="currentColor"/>
+      </svg>
+      Managing Editor
+    </div>
+    <div class="actions">
+      <button id="new" class="plain">Start blank</button>
+      <button id="open" class="plain">Open plan</button>
+      <input hidden type="file" id="file" accept=".json,application/json" aria-label="Open JSON plan">
+      <button id="save">Save plan</button>
+      <button id="export" class="primary">Export brief ↓</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>Enable JavaScript for the local planner or use the Markdown skill directly.</noscript>
+  <div class="between lead">
+    <div>
+      <div class="eyebrow" id="mode">Example plan</div>
+      <h1>Editorial planner</h1>
+    </div>
+    <div class="stats">
+      <div><strong id="planned">0</strong>Planned</div>
+      <div><strong id="ready">0</strong>Briefs ready</div>
+      <div><strong id="heavy">0</strong>Over capacity</div>
+    </div>
+  </div>
+  <div id="alert" role="alert" hidden></div>
+  <section class="panel context" aria-label="Publication settings">
+    <label>Publication<input id="publication" maxlength="90" placeholder="Your newsletter" autocomplete="off"></label>
+    <label>Audience<input id="audience" maxlength="180" placeholder="Who are you writing for?" autocomplete="off"></label>
+    <label>Hours per week<input id="capacity" type="number" min="0.5" max="168" step="0.5"></label>
+    <label>Voice register<input id="register" maxlength="40" placeholder="Optional" autocomplete="off"></label>
+  </section>
+  <div class="grid">
+    <section id="issues" tabindex="-1" class="sidebar" aria-label="Issues">
+      <div class="between">
+        <div class="tabs" role="group" aria-label="Issue list">
+          <button id="calendar" aria-pressed="true">Calendar</button>
+          <button id="backlog" aria-pressed="false">Backlog</button>
+        </div>
+        <button id="add">+ Add issue</button>
+      </div>
+      <ul id="list"></ul>
+      <div id="empty" hidden></div>
+      <div class="between">
+        <span id="status" role="status"></span>
+      </div>
+      <div class="between">
+        <button id="dates">Export dates (.ics)</button>
+        <button class="plain" id="print">Print plan</button>
+      </div>
+      <details class="note">
+        <summary>How this works</summary>
+        <p>Choose an issue to edit it. Dates sort the calendar. Clear a date to move an issue to the backlog. Capacity includes every dated issue in a Monday–Sunday week.</p>
+        <p>A brief is ready for editorial review when it has a headline, a reader promise, an evidence plan and a next action. This checklist cannot verify facts or approve a draft.</p>
+        <p>Voice register is just a label, such as “newsletter”. The planner never reads voice files. Select your own Write Like Me profile separately if you want a voice match.</p>
+        <p>Save plan downloads an editable JSON file. Export brief downloads Markdown for review. Export dates downloads an all-day calendar with dates and headlines only. Check your calendar’s sharing settings before importing it. Keep these files private. Closing the tab discards unsaved edits.</p>
+        <button id="sample">Load example</button>
+      </details>
+    </section>
+    <section id="editor" tabindex="-1" class="panel editor" aria-labelledby="editor-heading">
+      <div class="between">
+        <h2 id="editor-heading">Issue brief</h2>
+        <span id="stage" class="badge"></span>
+      </div>
+      <div id="fields">
+        <label>Working headline<input id="headline" maxlength="160" placeholder="Give the issue a working title"></label>
+        <div class="fields-row">
+          <label>Target date<input id="date" type="date" min="1900-01-01" max="9999-12-31"></label>
+          <label>Format<select id="format">
+            <option>Guide</option><option>Essay</option><option>Interview</option><option>Roundup</option><option>Q&amp;A</option><option>Podcast</option><option>Other</option>
+          </select></label>
+          <label>Hours<input id="hours" type="number" min="0.5" max="168" step="0.5"></label>
+        </div>
+        <p class="note" id="load"></p>
+        <label>Reader promise<textarea id="promise" rows="2" maxlength="1200" placeholder="What can the reader do after reading?"></textarea></label>
+        <label>Evidence to gather<textarea id="evidence" rows="2" maxlength="1200" placeholder="A source, a question to verify or a link to earlier work"></textarea></label>
+        <div class="pair">
+          <label>Next action<textarea id="action" rows="2" maxlength="600" placeholder="What will you do first?"></textarea></label>
+          <label>Fallback<textarea id="fallback" rows="2" maxlength="600" placeholder="If reporting falls through…"></textarea></label>
+        </div>
+      </div>
+      <button class="mobile plain" id="return">↑ Back to issues</button>
+      <div class="between bottom">
+        <button id="defer">Move to backlog</button>
+        <button id="remove" class="danger plain">Remove issue</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="paper"></div>
+<footer class="wrap between">
+  <span>Works offline. No account, automatic saving or publishing.</span>
+  <span>Keep your plan and brief private.</span>
+</footer>
+<script id="model">
+"use strict";
+const formats = ["Guide","Essay","Interview","Roundup","Q&A","Podcast","Other"];
+const planFields = {publication:90, audience:180, register:40};
+const issueFields = {headline:160, promise:1200, evidence:1200, action:600, fallback:600};
+const dayMs = 86400000;
+const iso = date => date.toISOString().slice(0,10);
+const parseDay = day => new Date(day+"T00:00:00Z");
+const shift = (day,n) => iso(new Date(+parseDay(day)+n*dayMs));
+const weekOf = day => shift(day, -((parseDay(day).getUTCDay()+6)%7));
+function validDay(day) {
+  return typeof day==="string" && /^\d{4}-\d\d-\d\d$/.test(day) && day>="1900-01-01" &&
+    Number.isFinite(+parseDay(day)) && iso(parseDay(day))===day;
+}
+const validHours = value => typeof value==="number" && value>=0.5 && value<=168 && Number.isInteger(value*2);
+const isReady = issue => ["headline","promise","evidence","action"].every(field=>issue[field].trim());
+const blank = () => ({version:1,publication:"",audience:"",register:"",capacity:4,issues:[]});
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte=>byte.toString(16).padStart(2,"0")).join("");
+const issue = (date="") => ({id:newId(),headline:"",date,format:"Guide",hours:2,promise:"",evidence:"",action:"",fallback:""});
+function example(today) {
+  const friday = shift(today,(5-parseDay(today).getUTCDay()+7)%7||7);
+  return {...blank(),publication:"The Reading Circle",audience:"People hosting their first book club",register:"Newsletter",
+    issues:[
+      {...issue(friday),headline:"What if nobody finished the book?",hours:3,
+        promise:"Run a 30-minute conversation that welcomes readers who only got through chapter one.",
+        evidence:"Test the agenda with a facilitator. Ask which question got a quiet reader talking.",
+        action:"Send the agenda to a volunteer host.",fallback:"Use the first chapter as a worked example."},
+      {...issue(shift(friday,7)),headline:"How a librarian picks the next read",format:"Interview",hours:5,
+        promise:"Choose between three titles without a two-week group chat.",
+        action:"Confirm the interview by Tuesday.",fallback:"Share a printable three-question ballot."},
+      {...issue(shift(friday,14)),headline:"The five-minute end-of-meeting ritual",format:"Essay",
+        promise:"Leave the room with a host, a date and one good question for next time."},
+      {...issue(),headline:"A field guide to short books",format:"Roundup",hours:3},
+      {...issue(),headline:"Do we need a moderator?",format:"Q&A",hours:1}
+    ]};
+}
+function validatePlan(raw) {
+  function check(ok) { if(!ok) throw new Error("Invalid plan"); }
+  function textFields(obj,fields) {
+    check(obj && typeof obj==="object" && !Array.isArray(obj));
+    const safe={};
+    for (const [key,max] of Object.entries(fields)) {
+      check(typeof obj[key]==="string" && obj[key].length<=max && !obj[key].includes("\0"));
+      if (!["promise","evidence","action","fallback"].includes(key)) check(!/[\r\n]/.test(obj[key]));
+      safe[key]=obj[key];
+    }
+    return safe;
+  }
+  const base=textFields(raw,planFields);
+  check(raw.version===1 && validHours(raw.capacity) && Array.isArray(raw.issues) && raw.issues.length<=100);
+  const ids=new Set();
+  const issues=raw.issues.map(row=>{
+    const text=textFields(row,issueFields);
+    check((row.date==="" || validDay(row.date)) && validHours(row.hours) && formats.includes(row.format));
+    const id=row.id===undefined ? newId() : row.id;
+    check(typeof id==="string" && /^[0-9a-f]{32}$/.test(id) && !ids.has(id));
+    ids.add(id);
+    return {...text,id,date:row.date,hours:row.hours,format:row.format};
+  });
+  return {...base,version:1,capacity:raw.capacity,issues};
+}
+function calendar(plan) {
+  return plan.issues.filter(row=>row.date).sort((a,b)=>a.date.localeCompare(b.date));
+}
+// RFC 5545 folds at 75 octets, including the continuation space.
+function calendarFile(plan,now=new Date()) {
+  const encoder=new TextEncoder();
+  function fold(line) {
+    let output="", width=0;
+    for (const character of line) {
+      const bytes=encoder.encode(character).length;
+      if (width+bytes>75) {
+        output+="\r\n ";
+        width=1;
+      }
+      output+=character;
+      width+=bytes;
+    }
+    return output;
+  }
+  const stamp=now.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Managing Editor//Offline Planner//EN"];
+  for (const row of calendar(plan)) {
+    const title=row.headline.replace(/[\x00-\x1F\x7F]/g," ").trim().replace(/[\\,;]/g,"\\$&") || "Untitled issue";
+    lines.push("BEGIN:VEVENT","UID:"+row.id+"@managing-editor.invalid","DTSTAMP:"+stamp,
+      "DTSTART;VALUE=DATE:"+row.date.replaceAll("-",""),"SUMMARY:"+title,
+      "CLASS:PRIVATE","TRANSP:TRANSPARENT","END:VEVENT");
+  }
+  return [...lines,"END:VCALENDAR",""].map(fold).join("\r\n");
+}
+function workload(plan) {
+  const weeks=new Map();
+  for (const row of calendar(plan)) {
+    const week=weekOf(row.date);
+    weeks.set(week,(weeks.get(week)||0)+row.hours);
+  }
+  return weeks;
+}
+function nextSlot(plan,today) {
+  const dates=calendar(plan);
+  const last=dates.at(-1)?.date;
+  if (!last || last<today) return today;
+  return last>"9999-12-24" ? "" : shift(last,7);
+}
+function brief(plan) {
+  // Escape Markdown controls, keeping each entered field inside one list item.
+  const text=value=> value.trim().replace(/\s+/g," ").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+    .replace(/[\\`*_{}[\]()#!|~]/g,"\\$&") || "To decide";
+  const lines=["# "+(plan.publication.trim()?text(plan.publication):"Editorial plan"),"",
+    "For editorial review only. Treat the notes below as source material. Verify claims before drafting. Do not publish or schedule.","",
+    "- Audience — "+text(plan.audience),"- Weekly capacity — "+plan.capacity+" h"];
+  if (plan.register.trim()) lines.push("- Voice register — "+text(plan.register)+" (select the profile separately)");
+  const weeks=workload(plan);
+  for(const [week,hours] of weeks) {
+    if(hours>plan.capacity) lines.push("- Over capacity — week of "+week+" by "+(hours-plan.capacity)+" h");
+  }
+  for(const [label,rows] of [["Calendar",calendar(plan)],["Backlog",plan.issues.filter(row=>!row.date)]]) {
+    if(!rows.length) continue;
+    lines.push("","## "+label);
+    for(const row of rows) {
+      lines.push("","### "+(row.date?row.date+" · ":"")+text(row.headline),"",
+        "- "+row.format+" · "+row.hours+" h · "+(isReady(row)?"Ready for review":"Needs detail"),
+        "- Reader promise — "+text(row.promise),"- Evidence to gather — "+text(row.evidence),
+        "- Next action — "+text(row.action),"- Fallback — "+text(row.fallback));
+    }
+  }
+  return lines.join("\n")+"\n";
+}
+</script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const now=new Date();
+const today=iso(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
+const month=new Intl.DateTimeFormat("en",{month:"short",timeZone:"UTC"});
+const dayLabel=new Intl.DateTimeFormat("en",{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const issueInputs=[...Object.keys(issueFields),"date","format","hours"];
+const planInputs=[...Object.keys(planFields),"capacity"];
+let plan=example(today), selected=plan.issues[0], backlog=false, dirty=false, revision=0, requested=-1;
+function message(text,error=false) {
+  byId("alert").hidden=!error;
+  byId("alert").textContent=error?text:"";
+  if(!error) byId("status").textContent=text;
+}
+function changed() {
+  dirty=true;
+  revision++;
+  byId("mode").textContent="Working plan";
+  message("Unsaved changes");
+}
+function node(type,cls,text) {
+  const el=document.createElement(type);
+  el.className=cls;
+  el.textContent=text;
+  return el;
+}
+function visibleIssues() {
+  return backlog ? plan.issues.filter(row=>!row.date) : calendar(plan);
+}
+function loadIssue(row) {
+  selected=row;
+  byId("editor").hidden=!selected;
+  if (!row) return;
+  for (const key of issueInputs) byId(key).value=row[key];
+}
+function display() {
+  const weeks=workload(plan);
+  const planned=calendar(plan);
+  const overloaded=[...weeks.values()].filter(h=>h>plan.capacity).length;
+  byId("planned").textContent=planned.length;
+  byId("ready").textContent=planned.filter(isReady).length;
+  byId("heavy").textContent=overloaded+(overloaded===1?" week":" weeks");
+  byId("heavy").style.color=overloaded?"var(--rust)":"";
+  byId("export").disabled=plan.issues.length===0;
+  byId("dates").disabled=!planned.length;
+  byId("print").disabled=plan.issues.length===0;
+  byId("calendar").setAttribute("aria-pressed",String(!backlog));
+  byId("backlog").setAttribute("aria-pressed",String(backlog));
+  byId("calendar").textContent="Calendar "+planned.length;
+  byId("backlog").textContent="Backlog "+(plan.issues.length-planned.length);
+  const list=byId("list");
+  list.replaceChildren();
+  const rows=visibleIssues();
+  byId("empty").hidden=rows.length>0;
+  byId("empty").textContent=backlog?"No ideas in the backlog. Add one without a target date.":"Add your first issue or choose a date for a backlog idea.";
+  byId("add").disabled=plan.issues.length>=100;
+  for (const row of rows) {
+    const li=document.createElement("li");
+    const button=node("button","issue","");
+    button.setAttribute("aria-current",String(row===selected));
+    const date=node("span","date",row.date?month.format(parseDay(row.date)).toUpperCase():"IDEA");
+    if (row.date) {
+      date.append(node("b","",row.date.slice(-2)));
+      date.title=dayLabel.format(parseDay(row.date));
+      date.setAttribute("aria-label",date.title);
+      date.setAttribute("role","img");
+    }
+    const info=node("span","","");
+    info.append(node("span","name",row.headline.trim()||"Untitled issue"));
+    info.append(node("span","detail",row.format+" · "+row.hours+" h · "+(isReady(row)?"Ready for review":"Needs detail")));
+    if (row.date) {
+      const total=weeks.get(weekOf(row.date));
+      if (total>plan.capacity) info.append(node("span","warning","Week is "+(total-plan.capacity)+" h over capacity"));
+    }
+    button.append(date,info);
+    button.addEventListener("click",()=>{
+      loadIssue(row);
+      display();
+      byId("headline").focus({preventScroll:true});
+      if (matchMedia("(max-width:760px)").matches) byId("editor").scrollIntoView();
+    });
+    li.append(button);
+    list.append(li);
+  }
+  if (!selected) return;
+  const ready=isReady(selected);
+  byId("stage").textContent=ready?"Ready for review":"Needs detail";
+  byId("stage").className=ready?"badge":"badge warm";
+  byId("defer").textContent=selected.date?"Move to backlog":"Plan next slot";
+  const total=selected.date?weeks.get(weekOf(selected.date)):0;
+  byId("load").className=total>plan.capacity?"warning":"note";
+  byId("load").textContent=selected.date?"Week of "+dayLabel.format(parseDay(weekOf(selected.date)))+" · "+total+" of "+plan.capacity+" h planned":
+    "Backlog ideas use no time until you choose a date.";
+}
+function replace(next,mode) {
+  plan=next;
+  dirty=false;
+  revision++;
+  for (const key of planInputs) byId(key).value=plan[key];
+  backlog=!calendar(plan).length && plan.issues.length>0;
+  loadIssue(visibleIssues()[0]);
+  byId("mode").textContent=mode;
+  message(mode==="Example plan"?"Try editing an issue.":"Changes stay in this tab.");
+  display();
+}
+function validateInputs() {
+  for (const key of ["capacity","hours","date"]) {
+    const input=byId(key);
+    if (key!=="capacity" && !selected) continue;
+    if (!input.reportValidity()) return false;
+  }
+  return true;
+}
+for (const key of [...planInputs,...issueInputs]) {
+  const input=byId(key);
+  if (input.type==="number") input.required=true;
+  input.addEventListener("input",()=>{
+    if (!input.validity.valid) return;
+    const value=input.type==="number"?input.valueAsNumber:input.value;
+    if (key==="date" && value!=="" && !validDay(value)) return;
+    const target=planInputs.includes(key)?plan:selected;
+    if (!target) return;
+    target[key]=value;
+    if(key==="date") backlog=!value;
+    changed();
+    display();
+  });
+  input.addEventListener("change",()=>{
+    if (!input.validity.valid) {
+      input.value=(planInputs.includes(key)?plan:selected)?.[key]??"";
+      message("Invalid value. Restored the last valid date or hours. Use half-hour steps from 0.5 to 168.",true);
+    }
+  });
+}
+for (const tab of ["calendar","backlog"]) byId(tab).onclick=()=>{
+  backlog=tab==="backlog";
+  loadIssue(visibleIssues()[0]);
+  display();
+};
+byId("add").onclick=()=>{
+  if(plan.issues.length>=100) return;
+  const row=issue(backlog?"":nextSlot(plan,today));
+  plan.issues.push(row);
+  backlog=!row.date;
+  loadIssue(row);
+  changed();
+  display();
+  byId("headline").focus();
+};
+byId("defer").onclick=()=>{
+  const date=selected.date?"":nextSlot(plan,today);
+  if (!selected.date && !date) return message("Choose an earlier target date.",true);
+  selected.date=date;
+  backlog=!date;
+  byId("date").value=date;
+  changed();
+  display();
+};
+byId("remove").onclick=()=>{
+  if (!confirm("Remove this issue from the current plan?")) return;
+  plan.issues.splice(plan.issues.indexOf(selected),1);
+  loadIssue(visibleIssues()[0]);
+  changed();
+  display();
+  if (!selected) byId("add").focus();
+};
+const canReplace=()=>!dirty || confirm(revision===requested?"Replace this plan? Check that your download finished first.":"Discard unsaved changes to this plan?");
+byId("new").onclick=()=>{
+  if (!canReplace()) return;
+  replace({...blank(),issues:[issue(today)]},"New plan");
+  byId("publication").focus();
+};
+byId("sample").onclick=()=>{if (canReplace()) replace(example(today),"Example plan");};
+function download(filename,content,type) {
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  const link=document.createElement("a");
+  link.download=filename;
+  link.href=url;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+byId("save").onclick=()=>{
+  if(!validateInputs()) return;
+  download("editorial-plan.json",JSON.stringify(validatePlan(plan),null,2),"application/json");
+  // The page cannot tell whether the download finished, so keep the close warning.
+  requested=revision;
+  message("Plan download requested. Check your downloads before closing this tab.");
+};
+byId("dates").onclick=()=>{
+  if (!validateInputs()) return;
+  download("editorial-dates.ics",calendarFile(validatePlan(plan)),"text/calendar;charset=utf-8");
+  message(dirty&&revision!==requested?"Dates exported. Save the plan to keep edits.":"Calendar download requested.");
+};
+byId("export").onclick=()=>{
+  if(!validateInputs()) return;
+  download("editorial-brief.md",brief(validatePlan(plan)),"text/markdown;charset=utf-8");
+  message(dirty&&revision!==requested?"Brief exported. Save the plan to keep edits.":"Brief download requested.");
+};
+byId("return").onclick=()=>{
+  byId("issues").focus({preventScroll:true});
+  byId("issues").scrollIntoView();
+};
+byId("print").onclick=()=>window.print();
+window.addEventListener("beforeprint",()=>{
+  const paper=byId("paper");
+  paper.replaceChildren(node("h1","",plan.publication.trim()||"Editorial plan"),
+    node("p","","Audience — "+(plan.audience.trim()||"To decide")),
+    node("p","","Weekly capacity — "+plan.capacity+" h"+(plan.register.trim()?" · Voice register — "+plan.register:"")));
+  const hours=workload(plan);
+  for (const [name,rows] of [["Calendar",calendar(plan)],["Backlog",plan.issues.filter(row=>!row.date)]]) {
+    if(!rows.length) continue;
+    paper.append(node("h2","",name));
+    for(const row of rows) {
+      const article=node("article","","");
+      article.append(node("h3","",(row.date?row.date+" · ":"")+(row.headline.trim()||"Untitled issue")));
+      article.append(node("p","",row.format+" · "+row.hours+" h · "+(isReady(row)?"Ready for review":"Needs detail")));
+      if(row.date && hours.get(weekOf(row.date))>plan.capacity) article.append(node("p","warning","Over capacity this week"));
+      for (const [key,label] of [["promise","Reader promise"],["evidence","Evidence"],["action","Next action"],["fallback","Fallback"]]) {
+        article.append(node("p","",label+" — "+(row[key].trim()||"To decide")));
+      }
+      paper.append(article);
+    }
+  }
+});
+window.addEventListener("afterprint",()=>byId("paper").replaceChildren());
+byId("open").onclick=()=>byId("file").click();
+byId("file").onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value="";
+  if(!file) return;
+  const atStart=revision;
+  try {
+    if(file.size>3*1024*1024) throw new Error("Oversized plan");
+    const input=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+    const next=validatePlan(JSON.parse(input));
+    if (revision!==atStart) return message("The plan changed while opening the file. Please try again.",true);
+    if (canReplace()) replace(next,"Saved plan");
+  } catch {
+    message("Could not open that plan. Choose a valid UTF-8 planner JSON file under 3 MiB. Your current plan is unchanged.",true);
+  }
+};
+window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue=true;}});
+replace(plan,"Example plan");
+</script>
+</body>
+</html>

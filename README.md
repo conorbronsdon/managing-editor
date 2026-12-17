@@ -4,6 +4,34 @@ Decide what to publish next, turn a backlog into a realistic calendar, or
 review a piece's performance. This portable Agent Skill works from the
 material you supply. It requires no account, API key or background service.
 
+## Try the optional offline planner
+
+Download [planner.html](planner.html) with GitHub’s **Download raw file**
+button and open it in a browser. It is one self-contained file. No server,
+installation, model or Substack account is required.
+
+1. Explore the reading-group example or choose **Start blank**. Set your
+   weekly hours and add an issue. A blank date keeps an idea in the backlog.
+2. Enter the reader promise, evidence to gather and next action. A brief is
+   ready for review when those fields and its headline are present. Check
+   overloaded weeks and add a fallback before committing to a date.
+3. **Save plan** downloads private JSON. Use **Open plan** to continue.
+   There is no autosave. Confirm your download before closing the tab.
+   **Print plan** includes all dated issues and the backlog.
+4. **Export brief** creates Markdown. Review it before sharing it with a
+   model or colleague. For example, ask Managing Editor to find the weakest
+   promise and revise the plan to fit your weekly hours.
+5. **Export dates (.ics)** downloads a snapshot of all dated headlines as
+   private, all-day events that leave your availability free. Evidence,
+   voice labels, other notes and the backlog stay out. Check calendar
+   sharing before import. Calendar apps may duplicate repeated imports.
+   Changes to your plan don’t sync automatically.
+
+The optional voice register is a reminder. The planner never loads a profile
+or connects to a publication. All dates are planning targets. The planner
+does not publish, create drafts or schedule posts. Store all files privately.
+Plan imports accept up to 100 issues and 3 MiB.
+
 ## Install
 
 Choose the command for your client, then start a new session.
