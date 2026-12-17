@@ -172,3 +172,17 @@ class CompareTests(unittest.TestCase):
         rate = json.loads(result.stdout)["recent"]["subscribes_per_1000_views"]
         self.assertGreater(rate, 0)
         self.assertAlmostEqual(rate, 0.00002, places=12)
+
+    def test_single_page_pagination_and_values_are_checked(self):
+        base = dict(source="publication_email_stats", publication="x", total=1, offset=0, has_more=False,
+                    next_offset=None, rows=[dict(post_id=1, post_date="2026-06-01", type=None,
+                                                 metrics=dict(views=100, subscribes=1))])
+        self.assertFalse(compare(json.dumps(base), NOW)["coverage"]["partial_page"])
+        for change in [dict(total=2), dict(offset=3, total=3), dict(offset="0"), dict(total="1"),
+                       dict(has_more=True), dict(next_offset=1)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                compare(json.dumps(dict(base, **change)), NOW)
+        ranked = dict(base, metric="views", direction="desc")
+        ranked["rows"][0]["metrics"]["views"] = float("inf")
+        with self.assertRaises(ValueError):
+            compare(json.dumps(ranked), NOW)

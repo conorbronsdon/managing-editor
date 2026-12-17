@@ -4,6 +4,7 @@ import csv
 from datetime import date, datetime, time, timedelta, timezone
 from io import StringIO
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -54,6 +55,16 @@ def rank_page(page):
         raise ValueError("expected rank_posts output")
     if "returned" in page and page["returned"] != len(page["rows"]):
         raise ValueError("inconsistent page")
+    offset, total = page["offset"], page["total"]
+    if type(offset) is not int or type(total) is not int or offset < 0:
+        raise ValueError("inconsistent page")
+    end = offset + len(page["rows"])
+    if end > total:
+        raise ValueError("inconsistent page")
+    if "has_more" in page and page["has_more"] is not (end < total):
+        raise ValueError("inconsistent page")
+    if "next_offset" in page and page["next_offset"] != (end if end < total else None):
+        raise ValueError("inconsistent page")
     return page
 
 
@@ -69,7 +80,7 @@ def sort_value(metric, item):
         return None
     if metric == "post_date":
         return timestamp(value)
-    if type(value) not in (int, float) or value != value:
+    if type(value) not in (int, float) or not math.isfinite(value):
         raise ValueError("invalid ranking value")
     return value
 
