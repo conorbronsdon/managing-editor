@@ -57,6 +57,40 @@ def rank_page(page):
     return page
 
 
+def sort_value(metric, item):
+    """Return the reported ranking value, or None when the row is unranked."""
+    if "value" in item:
+        if item.get("value_state", "reported") != "reported":
+            return None
+        value = item["value"]
+    else:
+        value = item["post_date"] if metric == "post_date" else item["metrics"].get(metric)
+    if value is None:
+        return None
+    if metric == "post_date":
+        return timestamp(value)
+    if type(value) not in (int, float) or value != value:
+        raise ValueError("invalid ranking value")
+    return value
+
+
+def check_order(page, item, previous):
+    """Reject rows whose reported values contradict the declared ordering.
+
+    Ties are allowed. Rows without a reported value are skipped because Substack
+    does not guarantee where missing values appear.
+    """
+    metric, direction = label(page["metric"]), page.get("direction")
+    if direction not in ("asc", "desc"):
+        raise ValueError("unknown ranking direction")
+    value = sort_value(metric, item)
+    if value is None:
+        return previous
+    if previous is not None and (value < previous if direction == "asc" else value > previous):
+        raise ValueError("rows are out of order")
+    return value
+
+
 def read_ranking(text):
     try:
         pages = [rank_page(json.loads(text))]
@@ -69,6 +103,7 @@ def read_ranking(text):
         pages = [rank_page(json.loads(line)) for line in lines]
     first = pages[0]
     rows = []
+    previous = None
     for page in pages:
         if len(pages) > 1:
             size = len(page["rows"])
@@ -86,6 +121,8 @@ def read_ranking(text):
                 raise ValueError("pages must be consecutive and use the same query")
         for item in page["rows"]:
             metrics = item["metrics"]
+            if page.get("metric") is not None:
+                previous = check_order(page, item, previous)
             rows.append((page["publication"], item["post_id"], item["post_date"], item["type"],
                          metrics.get("views"), metrics.get("subscribes")))
     partial = first.get("offset") != 0 or first.get("total") != len(rows) or bool(pages[-1].get("has_more"))
@@ -113,7 +150,7 @@ def summarize(rows):
     return {
         "posts": len(rows), "eligible_posts": len(paired),
         "eligible_views": views, "eligible_subscribes": outcomes,
-        "subscribes_per_1000_views": round(1000 * outcomes / views, 4) if views else None,
+        "subscribes_per_1000_views": 1000 * outcomes / views if views else None,
         "missing_views": sum(r["views"] is None for r in rows),
         "zero_views": sum(r["views"] == 0 for r in rows),
         "missing_subscribes": sum(r["subscribes"] is None for r in rows),
@@ -196,7 +233,7 @@ def markdown(report):
         group = report[key]
         rate = group["subscribes_per_1000_views"]
         value = "Unknown" if rate is None else f"{rate:,.4f}".rstrip("0").rstrip(".")
-        if rate == 0 and group["eligible_subscribes"]:
+        if rate is not None and 0 < rate < 0.0001:
             value = "Below 0.0001"
         span = " to ".join(group[field].removesuffix("+00:00").removesuffix("T00:00:00")
                            for field in ("start_inclusive", "end_exclusive"))

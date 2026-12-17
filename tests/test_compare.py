@@ -128,3 +128,47 @@ class CompareTests(unittest.TestCase):
             middle = dict(pages[1], data=dict(pages[1]["data"], **change))
             with self.subTest(change=change), self.assertRaises(ValueError):
                 compare(stream([pages[0], middle, pages[2]]), NOW)
+
+    def test_rows_must_follow_declared_order_within_and_across_pages(self):
+        def page(index, rows, total=4, metric="post_date", direction="desc"):
+            end = index + len(rows)
+            return dict(source="publication_email_stats", publication="weekly", offset=index,
+                        returned=len(rows), total=total, has_more=end < total,
+                        next_offset=end if end < total else None, metric=metric, direction=direction,
+                        rows=[dict(post_id=index + i + 1, post_date=day, type=None,
+                                   metrics=dict(views=views, subscribes=1)) for i, (day, views) in enumerate(rows)])
+        def stream(items):
+            return "\n".join(json.dumps(item) for item in items) + "\n"
+        june_first, june_tenth = ("2026-06-01", 100), ("2026-06-10", 100)
+        with self.assertRaises(ValueError):
+            compare(json.dumps(page(0, [june_first, june_tenth], total=2)), NOW)
+        with self.assertRaises(ValueError):
+            compare(stream([page(0, [june_first, june_first]), page(2, [june_tenth, june_tenth])]), NOW)
+        ascending = [page(0, [june_first, june_first], direction="asc"),
+                     page(2, [june_tenth, june_tenth], direction="asc")]
+        self.assertEqual(compare(stream(ascending), NOW)["coverage"]["pages"], 2)
+        # Ties pass and rows without a reported value are skipped.
+        by_views = [page(0, [("2026-06-01", 300), ("2026-06-02", 300)], metric="views"),
+                    page(2, [("2026-06-03", None), ("2026-06-04", 200)], metric="views")]
+        self.assertEqual(compare(stream(by_views), NOW)["recent"]["posts"], 4)
+        by_views[1]["rows"][1]["metrics"]["views"] = 400
+        with self.assertRaises(ValueError):
+            compare(stream(by_views), NOW)
+        # The ranked value is used when the page supplies one.
+        ranked = page(0, [june_first, june_tenth], total=2, metric="views")
+        for row, value in zip(ranked["rows"], (5, 9)):
+            row.update(value=value, value_state="reported")
+        with self.assertRaises(ValueError):
+            compare(json.dumps(ranked), NOW)
+        ranked["rows"][1].update(value=None, value_state="null")
+        self.assertEqual(compare(json.dumps(ranked), NOW)["recent"]["posts"], 2)
+
+    def test_tiny_positive_rate_stays_positive_in_json(self):
+        page = dict(source="publication_email_stats", publication="weekly", total=1, offset=0,
+                    rows=[dict(post_id=1, post_date="2026-06-01", type=None,
+                               metrics=dict(views=50000000, subscribes=1))])
+        command = [sys.executable, "-B", str(ROOT / "scripts/compare.py"), "-", "--as-of", "2026-07-01"]
+        result = subprocess.run(command, input=json.dumps(page), capture_output=True, text=True, check=True)
+        rate = json.loads(result.stdout)["recent"]["subscribes_per_1000_views"]
+        self.assertGreater(rate, 0)
+        self.assertAlmostEqual(rate, 0.00002, places=12)

@@ -55,12 +55,15 @@ cat page-0.json page-20.json |
 ```
 
 Each file must end with a newline, as the CLI output does. Keep saved
-pages private. The helper rejects gaps, repeated IDs, inconsistent pagination
-and changes to the metric, direction, reported total or publication. The
+pages private. The helper rejects gaps, repeated IDs, inconsistent pagination,
+reported values out of the declared order within or across pages, and changes
+to the metric, direction, reported total or publication. Ties are allowed and
+rows without a reported ranking value are not order-checked. The
 combined input can contain up to 500 pages and must fit the same 4 MiB
 limit. A series that starts after offset zero or ends early is still partial.
 Even a complete series comes from separate reads. Counts and ordering can
-change between requests. Use a new set of captures if a check fails.
+change between requests, and these checks cannot detect every such change.
+Use a new set of captures if a check fails.
 
 ## Input
 
