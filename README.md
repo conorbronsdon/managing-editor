@@ -39,6 +39,18 @@ Other useful requests include “Plan four weekly issues around these interview
 notes”, “Compare these two exports and flag missing denominators” and “Turn
 this transcript into two short posts with verified quotes”.
 
+## Try a performance review
+
+```sh
+python3 -B scripts/compare.py examples/aggregate.csv --as-of 2026-07-01
+```
+
+The sample shows why two posts with four subscriptions over 1,000 total
+views yield four subscriptions per 1,000. Two other posts lack usable pairs.
+[Use your own aggregate CSV or a rank_posts page](performance.md) with the
+optional offline helper. Add `--format markdown` for a short comparison
+without identifying fields. The skill works without Python.
+
 ## Optional integrations
 
 - [substack-mcp](https://github.com/conorbronsdon/substack-mcp) supplies archive,

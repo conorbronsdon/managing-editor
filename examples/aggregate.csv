@@ -1,0 +1,7 @@
+publication,post_id,post_date,type,views,subscribes
+example,1,2026-06-12,newsletter,100,4
+example,2,2026-06-10,newsletter,900,0
+example,3,2026-06-09,podcast,0,2
+example,4,2026-06-06,newsletter,100,
+example,5,2026-05-22,newsletter,500,1
+example,6,2026-06-28,podcast,200,3
