@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.validate import main, validate
+from scripts.validate import frontmatter, main, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = "---\nname: {name}\ndescription: {description}\n---\n\n# Body\n"
@@ -70,6 +70,50 @@ class ValidateTests(unittest.TestCase):
             "README.md references missing file data/in.csv",
             "docs/guide.md references missing file ../missing.md",
         ]))
+
+    def test_link_outside_skill_folder_is_an_error_and_not_read(self):
+        path = self.skill(readme="[notes](../outside.md) and [abs](/etc/hostname)\n")
+        (path.parent / "outside.md").write_text("[gone](nowhere.md)\n")
+        self.assertEqual(validate(path), [
+            "README.md references file outside skill folder: ../outside.md",
+            "README.md references file outside skill folder: /etc/hostname",
+        ])
+
+    def test_root_doc_symlinked_outside_skill_folder(self):
+        path = self.skill()
+        (path.parent / "elsewhere.md").write_text("# Elsewhere\n")
+        (path / "README.md").unlink()
+        (path / "README.md").symlink_to(path.parent / "elsewhere.md")
+        self.assertEqual(validate(path), ["README.md resolves outside the skill folder"])
+
+    def test_block_scalar_description_is_measured_in_full(self):
+        path = self.skill()
+        # 11 lines of 100 characters joined by 10 separators; clip keeps one final newline.
+        for style, size in ((">", 1111), (">-", 1110), ("|", 1111), ("|-", 1110)):
+            with self.subTest(style=style):
+                lines = "".join(f"  {'a' * 100}\n" for _ in range(11))
+                (path / "SKILL.md").write_text(f"---\nname: demo-skill\ndescription: {style}\n{lines}---\n")
+                self.assertEqual(validate(path), [f"description is {size} characters; the limit is 1024"])
+
+    def test_block_scalar_and_plain_continuation_values(self):
+        text = "---\nname: demo-skill\ndescription: >-\n  One line\n  and two.\n\n  Next.\nkeep: |\n  a\n  b\nplain: first\n  second\n---\n"
+        self.assertEqual(frontmatter(text), {
+            "name": "demo-skill", "description": "One line and two.\nNext.", "keep": "a\nb\n", "plain": "first second",
+        })
+
+    def test_colon_in_value_is_kept(self):
+        path = self.skill()
+        (path / "SKILL.md").write_text("---\nname: demo-skill\ndescription: Use when: planning, at 9:30\n---\n")
+        self.assertEqual(frontmatter((path / "SKILL.md").read_text())["description"], "Use when: planning, at 9:30")
+        self.assertEqual(validate(path), [])
+
+    def test_missing_file_in_code_span_any_extension(self):
+        errors = validate(self.skill(readme="Run `tools/check.sh`, see `assets/shot.webp` and `tests/a.test.mjs`.\n"))
+        self.assertEqual(errors, [
+            "README.md references missing file tools/check.sh",
+            "README.md references missing file assets/shot.webp",
+            "README.md references missing file tests/a.test.mjs",
+        ])
 
     def test_cli_exit_code(self):
         path = self.skill(readme="[gone](gone.md)\n")

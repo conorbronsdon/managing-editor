@@ -113,8 +113,12 @@ From the repository root, run
 python3 -B scripts/validate.py
 ```
 
-It checks that the SKILL.md frontmatter is valid, that its `name` matches
-the folder name and that every file README.md and SKILL.md refer to exists.
+It checks that the SKILL.md frontmatter has a valid `name` and
+`description`, and that `name` matches the folder name. It also checks
+every Markdown link and image in README.md, SKILL.md and the Markdown files
+they link to, plus paths in code that contain a slash and end in a file
+extension, such as `scripts/compare.py`. Each must exist inside the skill
+folder. Bare names in code, such as `LICENSE`, are only checked when linked.
 Run all Python tests, including the validator's, with
 `python3 -B -m unittest discover -s tests`. Python 3.9 or later is enough
 and nothing needs installing. The planner tests run with
