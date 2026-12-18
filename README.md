@@ -1,14 +1,47 @@
 # managing-editor
 
-Decide what to publish next, turn a backlog into a realistic calendar, or
-review a piece's performance. This portable Agent Skill works from the
-material you supply. It requires no account, API key or background service.
+An Agent Skill for people who write a newsletter or other regular
+publication and plan it themselves. Ask your coding agent to decide what to
+publish next, turn a backlog into a calendar that fits your weekly hours, or
+review how past pieces performed. It works from the material you supply and
+needs no account, API key or background service. An optional offline
+planner page ships with it.
+
+## Install
+
+Clone the repository into your agent's skills folder, then start a new
+session. The folder must be named `managing-editor`.
+
+**Claude Code** (available in every project)
+
+```sh
+git clone https://github.com/conorbronsdon/managing-editor.git ~/.claude/skills/managing-editor
+```
+
+To share it with one project instead, run the same command from the project
+root with `.claude/skills/managing-editor` as the destination.
+
+**Codex**
+
+```sh
+git clone https://github.com/conorbronsdon/managing-editor.git ~/.agents/skills/managing-editor
+```
+
+To update later, run `git pull` in that folder. For other clients that
+support Agent Skills, copy the folder into your skills directory as
+`managing-editor`. Keep [SKILL.md](SKILL.md) and [substack.md](substack.md)
+together.
+
+Then ask, for example: “Use managing-editor. Plan four weekly issues around
+these interview notes.”
 
 ## Try the optional offline planner
 
 Download [planner.html](planner.html) with GitHub’s **Download raw file**
 button and open it in a browser. It is one self-contained file. No server,
 installation, model or Substack account is required.
+
+![The offline planner showing the built-in reading-group example: three dated issues, a week over capacity and an issue brief.](assets/planner.png)
 
 1. Explore the reading-group example or choose **Start blank**. Set your
    weekly hours and add an issue. A blank date keeps an idea in the backlog.
@@ -31,26 +64,6 @@ The optional voice register is a reminder. The planner never loads a profile
 or connects to a publication. All dates are planning targets. The planner
 does not publish, create drafts or schedule posts. Store all files privately.
 Plan imports accept up to 100 issues and 3 MiB.
-
-## Install
-
-Choose the command for your client, then start a new session.
-
-**Codex**
-
-```sh
-git clone https://github.com/conorbronsdon/managing-editor.git ~/.agents/skills/managing-editor
-```
-
-**Claude Code**
-
-```sh
-git clone https://github.com/conorbronsdon/managing-editor.git ~/.claude/skills/managing-editor
-```
-
-For other clients that support Agent Skills, copy the folder into your
-skills directory as `managing-editor`. Keep [SKILL.md](SKILL.md) and
-[substack.md](substack.md) together.
 
 ## Try a briefing
 
@@ -92,4 +105,25 @@ The skill leaves publication, edits and scheduling to separate workflows.
 Like other agent instructions, it cannot enforce client permissions. Share
 only material that your agent and model provider may process.
 
-[MIT license](LICENSE)
+## Check the skill
+
+From the repository root, run
+
+```sh
+python3 -B scripts/validate.py
+```
+
+It checks that the SKILL.md frontmatter has a valid `name` and
+`description`, and that `name` matches the folder name. It also checks
+every Markdown link and image in README.md, SKILL.md and the Markdown files
+they link to, plus paths in code that contain a slash and end in a file
+extension, such as `scripts/compare.py`. Each must exist inside the skill
+folder. Bare names in code, such as `LICENSE`, are only checked when linked.
+Run all Python tests, including the validator's, with
+`python3 -B -m unittest discover -s tests`. Python 3.9 or later is enough
+and nothing needs installing. The planner tests run with
+`node --test tests/planner.test.mjs` on Node 22 or later.
+
+## License
+
+[MIT](LICENSE)
