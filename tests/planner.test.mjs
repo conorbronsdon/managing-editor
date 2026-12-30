@@ -100,3 +100,42 @@ test("calendar IDs survive rescheduling and import, including legacy plans", () 
     assert.throws(()=>model.validatePlan(copy));
   }
 });
+
+// Runs the page's own UI script against stand-in elements, without a browser.
+function openPage() {
+  const ui=page.match(/<script>([\s\S]+?)<\/script>/)[1];
+  const element=()=>({value:"",type:"text",style:{},validity:{valid:true},listeners:{},
+    addEventListener(type,run) { (this.listeners[type]??=[]).push(run); },
+    fire(type) { for(const run of this.listeners[type]??[]) run({}); },
+    setAttribute() {}, append() {}, replaceChildren() {}, focus() {}});
+  const elements={};
+  const byId=id=>elements[id]??=element();
+  for(const id of ["capacity","hours"]) byId(id).type="number";
+  runInNewContext(source+ui,{crypto:globalThis.crypto,TextEncoder,
+    document:{...element(),getElementById:byId,createElement:element},window:element()});
+  return byId;
+}
+
+test("typing a date is left alone until focus leaves the field", () => {
+  const byId=openPage(), date=byId("date"), saved=date.value;
+  // Chromium reports a half-typed date as an empty, invalid value and
+  // fires both input and change after each keystroke.
+  Object.assign(date,{value:"half-typed",validity:{valid:false}});
+  date.fire("input");
+  date.fire("change");
+  assert.equal(date.value,"half-typed");
+  assert.notEqual(byId("alert").hidden,false);
+  date.fire("blur");
+  assert.equal(date.value,saved);
+  assert.equal(byId("alert").hidden,false);
+  assert.match(byId("alert").textContent,/date/);
+});
+
+test("invalid hours are restored with a message that stays on screen", () => {
+  const byId=openPage(), hours=byId("hours");
+  Object.assign(hours,{value:"2.3",validity:{valid:false}});
+  hours.fire("change");
+  assert.equal(hours.value,3);
+  assert.match(byId("alert").textContent,/half-hour/);
+  assert.match(page,/#alert\{position:fixed;[^}]*pointer-events:none/);
+});
