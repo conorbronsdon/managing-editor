@@ -1,6 +1,6 @@
 ---
 name: managing-editor
-description: Plan an issue, prioritize a publication backlog, compare editorial performance, or repurpose a piece when the writer asks for editorial planning. Works with supplied materials or connected publishing tools. Use only on request.
+description: Plan a newsletter, regular email, blog or other publication. Use when a writer asks what to write or publish next, which idea or draft to pick, how to schedule ideas around the hours they have, which posts did best or what to do more of, or how to turn a piece into short posts. Works from pasted ideas, drafts or stats, or connected publishing tools. Not for proofreading, writing a full draft, or software issues and sprints.
 ---
 
 # Managing editor
@@ -42,6 +42,10 @@ window, source, eligible counts, denominators and missing values. For a
 per-1,000 rate, sum outcomes over rows with both counts and positive exposure,
 then divide by summed exposure and multiply by 1,000. Leave the rate unknown
 when no rows qualify. Compare like formats and exposure periods where possible.
+Before naming a winner, rank again without its single best post. If it loses
+the lead, or it or the runner-up has fewer than five posts, open by saying the
+data doesn't show which kind works best. Then give the leading guess and what
+to publish to test it. Otherwise name the winner plainly.
 Explain differences in post age or distribution. Present plausible explanations
 as hypotheses. Propose one experiment with a baseline, metric, observation
 window and follow-up decision. Never invent a benchmark.

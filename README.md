@@ -29,8 +29,8 @@ git clone https://github.com/conorbronsdon/managing-editor.git ~/.agents/skills/
 
 To update later, run `git pull` in that folder. For other clients that
 support Agent Skills, copy the folder into your skills directory as
-`managing-editor`. Keep [SKILL.md](SKILL.md) and [substack.md](substack.md)
-together.
+`managing-editor`. Copy the whole folder, since
+[SKILL.md](SKILL.md) uses the files beside it.
 
 Then ask, for example: “Use managing-editor. Plan four weekly issues around
 these interview notes.”

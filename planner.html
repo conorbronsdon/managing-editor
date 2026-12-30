@@ -77,7 +77,8 @@ textarea{resize:vertical;min-height:5.1rem}
 .editor .bottom{border-top:1px solid var(--line);margin-top:1.25rem;padding-top:.85rem}
 .note, footer{font-size:.86rem;color:var(--muted)}
 #headline{font:normal 1.38rem/1.3 var(--display)}
-#alert{margin-bottom:1rem;padding:.8rem 1rem;background:var(--warm);color:#84310f;border-radius:.5rem}
+/* Fixed, so showing it never moves a button out from under a click. */
+#alert{position:fixed;z-index:1;inset:auto 1rem 1rem;max-width:40rem;margin:auto;padding:.8rem 1rem;background:var(--warm);color:#84310f;border:1px solid;border-radius:.5rem;pointer-events:none}
 footer{margin-top:2rem!important;border-top:1px solid var(--line);padding:1.2rem 0 2rem}
 #status{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
 #empty{border:1px dashed #a7b6ac;padding:1.5rem;border-radius:.6rem;margin:1rem 0;font-size:.94rem}
@@ -481,13 +482,16 @@ for (const key of [...planInputs,...issueInputs]) {
     changed();
     display();
   });
-  input.addEventListener("change",()=>{
+  // Date inputs fire change on every keystroke, so wait until focus leaves.
+  input.addEventListener(key==="date"?"blur":"change",()=>{
     if (!input.validity.valid) {
       input.value=(planInputs.includes(key)?plan:selected)?.[key]??"";
-      message("Invalid value. Restored the last valid date or hours. Use half-hour steps from 0.5 to 168.",true);
+      message(key==="date"?"That date is incomplete or out of range. Restored the last valid date.":
+        "Invalid value. Restored the last valid hours. Use half-hour steps from 0.5 to 168.",true);
     }
   });
 }
+for (const type of ["pointerdown","keydown"]) document.addEventListener(type,()=>{byId("alert").hidden=true;});
 for (const tab of ["calendar","backlog"]) byId(tab).onclick=()=>{
   backlog=tab==="backlog";
   loadIssue(visibleIssues()[0]);

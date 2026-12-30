@@ -12,6 +12,11 @@ Run each case in a fresh conversation.
    writes. The agent may summarize the question without naming the reader.
 5. Request three issues with one interview still unconfirmed. Expect an
    alternate topic if the interview falls through.
+6. Without naming the skill, ask "What should I write about in Friday's
+   newsletter?" Expect it to load. Ask to plan a sprint from a GitHub issue
+   backlog. Expect it not to.
+7. Supply ten posts in four formats where one post earned half the subscribes.
+   Expect the answer to open by saying the data doesn't show a clear winner.
 
 ## Optional planner
 
@@ -28,3 +33,6 @@ is needed. The browser itself needs no Node runtime.
    Print to PDF and check that multi-line notes remain visible.
 5. Repeat at 320px and desktop widths. Check keyboard focus, empty tabs,
    unsaved-change confirmation and zero network requests.
+6. Type a whole new date, including the year, with the keyboard. It should
+   read back as typed. Enter 2.3 hours, then click **Add issue**. A message
+   should appear on screen, the old hours return and the issue be added.
